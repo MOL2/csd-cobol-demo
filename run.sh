@@ -5,28 +5,48 @@
 #                       lignes de preparation, compte rendu
 #   ETAPE 2 : CSDBONS   bons de preparation pour les operateurs
 #   ETAPE 3 : CSDEXPRT  export CSV du stock mis a jour
-# Usage : ./run.sh [AAAAMMJJ]   (date de livraison traitee, defaut 20261206)
+#
+# Usage : ./run.sh [AAAAMMJJ]            avec GnuCOBOL (par defaut)
+#         COBOL=iscobol ./run.sh [AAAAMMJJ]  avec isCOBOL (Veryant, JVM)
+# La date est celle des livraisons traitees (defaut 20261206).
 # ---------------------------------------------------------------------------
 set -u
 cd "$(dirname "$0")"
 
+COBOL="${COBOL:-gnucobol}"
 export CSD_DATE_TRAITEMENT="${1:-20261206}"
 mkdir -p out
 
-# Affectation des fichiers logiques (le role des cartes DD dans un JCL)
-export DD_ARTICLES=data/ARTICLES.DAT
-export DD_COMMANDES=data/COMMANDES.DAT
-export DD_ARTMAJ=out/ARTICLES-MAJ.DAT
-export DD_PREPA=out/PREPA.DAT
-export DD_REJETS=out/REJETS.DAT
-export DD_RAPPORT=out/RAPPORT.TXT
-export DD_BONS=out/BONS.TXT
-export DD_STOCKCSV=out/STOCK.csv
+# Affectation des fichiers logiques (le role des cartes DD dans un JCL).
+# Le nom de la variable est le nom de l'ASSIGN TO du programme :
+#  - GnuCOBOL lit directement ces variables d'environnement ;
+#  - isCOBOL les lit avec iscobol.file.env_naming=true (iscobol.properties).
+export ARTICLES=data/ARTICLES.DAT
+export COMMANDES=data/COMMANDES.DAT
+export ARTMAJ=out/ARTICLES-MAJ.DAT
+export PREPA=out/PREPA.DAT
+export REJETS=out/REJETS.DAT
+export RAPPORT=out/RAPPORT.TXT
+export BONS=out/BONS.TXT
+export STOCKCSV=out/STOCK.csv
 
-[ -x bin/csdprep ] && [ -x bin/csdbons ] && [ -x bin/csdexprt ] || make -s build
+case "$COBOL" in
+  gnucobol)
+    [ -x bin/csdprep ] && [ -x bin/csdbons ] && [ -x bin/csdexprt ] || make -s build
+    lancer() { "./bin/$(echo "$1" | tr 'A-Z' 'a-z')"; }
+    ;;
+  iscobol)
+    [ -f bin/iscobol/CSDPREP.class ] || make -s build-iscobol
+    # -c : fichier de configuration isCOBOL (proprietes)
+    lancer() { CLASSPATH="bin/iscobol${CLASSPATH:+:$CLASSPATH}" \
+               iscrun -c iscobol.properties "$1"; }
+    ;;
+  *)
+    echo "COBOL inconnu : $COBOL (gnucobol ou iscobol)" >&2; exit 16 ;;
+esac
 
-echo "=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT) ==="
-./bin/csdprep
+echo "=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT, $COBOL) ==="
+lancer CSDPREP
 rc=$?
 echo "=== ETAPE 1 terminee, code retour $rc ==="
 # RC 0 = OK, 4 = OK avec rejets (avertissement), au-dela = arret de la chaine
@@ -36,10 +56,10 @@ if [ "$rc" -gt 4 ]; then
 fi
 
 echo "=== ETAPE 2 : CSDBONS ==="
-./bin/csdbons || { echo "Chaine arretee : CSDBONS en erreur" >&2; exit 16; }
+lancer CSDBONS || { echo "Chaine arretee : CSDBONS en erreur" >&2; exit 16; }
 
 echo "=== ETAPE 3 : CSDEXPRT ==="
-./bin/csdexprt || { echo "Chaine arretee : CSDEXPRT en erreur" >&2; exit 16; }
+lancer CSDEXPRT || { echo "Chaine arretee : CSDEXPRT en erreur" >&2; exit 16; }
 
 echo "=== Chaine terminee. Resultats dans out/ ==="
 exit "$rc"

@@ -46,7 +46,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <header><div class="contenu">
   <h1>Batch COBOL de préparation des livraisons magasins</h1>
   <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
-  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
+  <div class="badges"><span>COBOL 85 compatible isCOBOL</span><span>Testé avec GnuCOBOL 3</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
 </div></header>
 <main>
 
@@ -84,13 +84,14 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
+    <tr><td>Compatible isCOBOL</td><td>COBOL 85 standard, sans extension propre à un compilateur. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> et un fichier de propriétés : le même script lance la chaîne avec <code class="inline">iscrun</code> (isCOBOL, JVM) ou GnuCOBOL.</td></tr>
     <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
   </table>
 </section>
 
 <section>
-  <h2>Le code (1092 lignes de COBOL)</h2>
-  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-4">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-5">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">run.sh</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+  <h2>Le code (1094 lignes de COBOL)</h2>
+  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-4">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-5">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">run.sh</button><button class="onglet" data-groupe="code" data-cible="code-7">iscobol.properties</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
 <span class="com">      * PROGRAMME  : CSDPREP                                           *</span>
 <span class="com">      * OBJET      : Traitement batch de nuit des commandes magasins   *</span>
 <span class="com">      *              d&#x27;une plateforme logistique de produits frais.    *</span>
@@ -107,9 +108,11 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      * DATE       : decembre 2026                                     *</span>
 <span class="com">      * COMPILATION: cobc -x -I copy -o bin/csdprep src/CSDPREP.cbl    *</span>
 <span class="com">      * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *</span>
+<span class="com">      * COMPATIBLE : GnuCOBOL 3 et isCOBOL (COBOL 85 standard, sans    *</span>
+<span class="com">      *              extension propre a un compilateur)                *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * FICHIERS (noms logiques, surchargeables par variable           *</span>
-<span class="com">      * d&#x27;environnement DD_xxx, comme une carte DD en JCL) :           *</span>
+<span class="com">      * d&#x27;environnement du meme nom, comme une carte DD en JCL) :      *</span>
 <span class="com">      *   ARTICLES  entree   fichier articles trie par code            *</span>
 <span class="com">      *   COMMANDES entree   lignes de commandes magasins              *</span>
 <span class="com">      *   ARTMAJ    sortie   fichier articles avec stock mis a jour    *</span>
@@ -1183,28 +1186,48 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 #                       lignes de preparation, compte rendu
 #   ETAPE 2 : CSDBONS   bons de preparation pour les operateurs
 #   ETAPE 3 : CSDEXPRT  export CSV du stock mis a jour
-# Usage : ./run.sh [AAAAMMJJ]   (date de livraison traitee, defaut 20261206)
+#
+# Usage : ./run.sh [AAAAMMJJ]            avec GnuCOBOL (par defaut)
+#         COBOL=iscobol ./run.sh [AAAAMMJJ]  avec isCOBOL (Veryant, JVM)
+# La date est celle des livraisons traitees (defaut 20261206).
 # ---------------------------------------------------------------------------
 set -u
 cd &quot;$(dirname &quot;$0&quot;)&quot;
 
+COBOL=&quot;${COBOL:-gnucobol}&quot;
 export CSD_DATE_TRAITEMENT=&quot;${1:-20261206}&quot;
 mkdir -p out
 
-# Affectation des fichiers logiques (le role des cartes DD dans un JCL)
-export DD_ARTICLES=data/ARTICLES.DAT
-export DD_COMMANDES=data/COMMANDES.DAT
-export DD_ARTMAJ=out/ARTICLES-MAJ.DAT
-export DD_PREPA=out/PREPA.DAT
-export DD_REJETS=out/REJETS.DAT
-export DD_RAPPORT=out/RAPPORT.TXT
-export DD_BONS=out/BONS.TXT
-export DD_STOCKCSV=out/STOCK.csv
+# Affectation des fichiers logiques (le role des cartes DD dans un JCL).
+# Le nom de la variable est le nom de l&#x27;ASSIGN TO du programme :
+#  - GnuCOBOL lit directement ces variables d&#x27;environnement ;
+#  - isCOBOL les lit avec iscobol.file.env_naming=true (iscobol.properties).
+export ARTICLES=data/ARTICLES.DAT
+export COMMANDES=data/COMMANDES.DAT
+export ARTMAJ=out/ARTICLES-MAJ.DAT
+export PREPA=out/PREPA.DAT
+export REJETS=out/REJETS.DAT
+export RAPPORT=out/RAPPORT.TXT
+export BONS=out/BONS.TXT
+export STOCKCSV=out/STOCK.csv
 
-[ -x bin/csdprep ] &amp;&amp; [ -x bin/csdbons ] &amp;&amp; [ -x bin/csdexprt ] || make -s build
+case &quot;$COBOL&quot; in
+  gnucobol)
+    [ -x bin/csdprep ] &amp;&amp; [ -x bin/csdbons ] &amp;&amp; [ -x bin/csdexprt ] || make -s build
+    lancer() { &quot;./bin/$(echo &quot;$1&quot; | tr &#x27;A-Z&#x27; &#x27;a-z&#x27;)&quot;; }
+    ;;
+  iscobol)
+    [ -f bin/iscobol/CSDPREP.class ] || make -s build-iscobol
+    # -c : fichier de configuration isCOBOL (proprietes)
+    lancer() { CLASSPATH=&quot;bin/iscobol${CLASSPATH:+:$CLASSPATH}&quot; \
+               iscrun -c iscobol.properties &quot;$1&quot;; }
+    ;;
+  *)
+    echo &quot;COBOL inconnu : $COBOL (gnucobol ou iscobol)&quot; &gt;&amp;2; exit 16 ;;
+esac
 
-echo &quot;=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT) ===&quot;
-./bin/csdprep
+echo &quot;=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT, $COBOL) ===&quot;
+lancer CSDPREP
 rc=$?
 echo &quot;=== ETAPE 1 terminee, code retour $rc ===&quot;
 # RC 0 = OK, 4 = OK avec rejets (avertissement), au-dela = arret de la chaine
@@ -1214,13 +1237,31 @@ if [ &quot;$rc&quot; -gt 4 ]; then
 fi
 
 echo &quot;=== ETAPE 2 : CSDBONS ===&quot;
-./bin/csdbons || { echo &quot;Chaine arretee : CSDBONS en erreur&quot; &gt;&amp;2; exit 16; }
+lancer CSDBONS || { echo &quot;Chaine arretee : CSDBONS en erreur&quot; &gt;&amp;2; exit 16; }
 
 echo &quot;=== ETAPE 3 : CSDEXPRT ===&quot;
-./bin/csdexprt || { echo &quot;Chaine arretee : CSDEXPRT en erreur&quot; &gt;&amp;2; exit 16; }
+lancer CSDEXPRT || { echo &quot;Chaine arretee : CSDEXPRT en erreur&quot; &gt;&amp;2; exit 16; }
 
 echo &quot;=== Chaine terminee. Resultats dans out/ ===&quot;
-exit &quot;$rc&quot;</code></pre></div>
+exit &quot;$rc&quot;</code></pre></div><div class="panneau" id="code-7" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+# Configuration isCOBOL de la demo (passee a iscrun par l&#x27;option -c)
+# ---------------------------------------------------------------------------
+# Les noms des ASSIGN TO (&quot;ARTICLES&quot;, &quot;PREPA&quot;...) sont cherches dans les
+# proprietes iscobol.&lt;nom en minuscules&gt; puis dans l&#x27;environnement.
+iscobol.file.env_naming=true
+
+# Valeurs par defaut, surchargees par les variables exportees par run.sh
+iscobol.articles=data/ARTICLES.DAT
+iscobol.commandes=data/COMMANDES.DAT
+iscobol.artmaj=out/ARTICLES-MAJ.DAT
+iscobol.prepa=out/PREPA.DAT
+iscobol.rejets=out/REJETS.DAT
+iscobol.rapport=out/RAPPORT.TXT
+iscobol.bons=out/BONS.TXT
+iscobol.stockcsv=out/STOCK.csv
+
+# Date des livraisons traitees, lue par ACCEPT ... FROM ENVIRONMENT
+iscobol.csd_date_traitement=20261206</code></pre></div>
 </section>
 
 <section>
@@ -1455,7 +1496,7 @@ C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" 
     <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
     <li><b>Parcours de prélèvement</b> : suivre l'ordre réel des allées et des emplacements, ou éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.</li>
     <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
-    <li><b>Modernisation progressive</b> : l'export CSV ouvre déjà les données sans toucher au batch. Ensuite, une base relationnelle partagée, puis des écrans web au-dessus, avec les tests de non-régression comme filet de sécurité.</li>
+    <li><b>Modernisation progressive avec isCOBOL</b> : l'export CSV ouvre déjà les données sans toucher au batch. isCOBOL permet ensuite le SQL embarqué (JDBC) vers une base relationnelle, l'appel de classes Java depuis le COBOL et des écrans graphiques ou web, avec les tests de non-régression comme filet de sécurité.</li>
   </ul>
 </section>
 
@@ -1464,7 +1505,11 @@ C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" 
 <pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
 make build                  # compile les trois programmes
 ./run.sh                    # lance la chaîne batch
-make test                   # tests de non-régression</code></pre>
+make test                   # tests de non-régression
+
+# Avec isCOBOL (Veryant)
+make build-iscobol          # iscc : classes Java
+COBOL=iscobol ./run.sh      # iscrun -c iscobol.properties ...</code></pre>
 </section>
 
 </main>

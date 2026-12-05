@@ -2,7 +2,7 @@
 
 Petit projet COBOL de démonstration, écrit par Maulde Regnier pour montrer comment j'aborde un outil de gestion commerciale et logistique en COBOL, comme celui d'une plateforme de produits frais qui livre des magasins chaque jour.
 
-Le projet compile avec **GnuCOBOL 3**, tourne sur des données d'exemple et contient des tests de non-régression.
+Le code est du **COBOL 85 standard, compatible isCOBOL** (Veryant, le compilateur COBOL qui produit du Java et tourne sur la JVM) et **GnuCOBOL 3** (gratuit, utilisé ici pour compiler et tester). Il tourne sur des données d'exemple et contient des tests de non-régression.
 
 ## Le besoin métier simulé
 
@@ -33,7 +33,8 @@ src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte re
 src/CSDBONS.cbl      étape 2 : bons de préparation pour les opérateurs
 src/CSDEXPRT.cbl     étape 3 : export CSV du stock mis à jour
 data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
-run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes)
+run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes), GnuCOBOL ou isCOBOL
+iscobol.properties   configuration isCOBOL (noms de fichiers, date de traitement)
 tests/test.sh        tests de non-régression + sorties de référence (tests/attendu)
 docs/                page web de présentation (statique, à déposer sur un hébergeur)
 ```
@@ -50,6 +51,55 @@ make test                     # rejoue la chaîne et compare aux sorties de réf
 Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`.
 
 `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
+
+## Compiler et lancer avec isCOBOL
+
+isCOBOL compile chaque programme en classe Java (`iscc`) et l'exécute sur la JVM (`iscrun`).
+
+```bash
+make build-iscobol            # iscc : classes Java dans bin/iscobol
+COBOL=iscobol ./run.sh        # iscrun -c iscobol.properties CSDPREP, puis CSDBONS, CSDEXPRT
+```
+
+- **Noms de fichiers** : chaque `ASSIGN TO "ARTICLES"` est résolu par isCOBOL grâce à `iscobol.file.env_naming=true` : il cherche la propriété `iscobol.articles` (nom en minuscules) dans `iscobol.properties`, ou la variable d'environnement `ARTICLES` exportée par `run.sh`. GnuCOBOL lit les mêmes variables : un seul script pour les deux compilateurs.
+- **Date de traitement** : `ACCEPT ... FROM ENVIRONMENT "CSD_DATE_TRAITEMENT"`, lue dans la propriété `iscobol.csd_date_traitement` ou dans l'environnement.
+- **Code retour** : `RETURN-CODE` devient le code de sortie de `iscrun`, que le script teste comme un ordonnanceur.
+- **Pas d'extension propre à un compilateur** : `SORT`, `SEARCH ALL`, `OCCURS DEPENDING ON`, `LINE SEQUENTIAL`, `DECIMAL-POINT IS COMMA` sont standard.
+
+Je n'ai pas de licence isCOBOL : la chaîne a été testée avec GnuCOBOL, et le chemin isCOBOL du script avec un `iscrun` simulé. Les options de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
+
+Sources : [fichiers et variables d'environnement](https://support.veryant.com/phpkb/print.php?id=123), [renommer un ASSIGN TO par propriété](https://support.veryant.com/phpkb/print.php?id=273), [propriétés en ligne de commande](https://support.veryant.com/phpkb/print.php?id=31).
+
+## Ce qu'isCOBOL permettrait d'ajouter
+
+Ces exemples illustrent les pistes de modernisation propres à isCOBOL. Ils ne sont pas compilés dans ce projet.
+
+**Lire le stock dans une base SQL** (isCOBOL traduit le SQL embarqué en appels JDBC) :
+
+```cobol
+           EXEC SQL
+               SELECT STOCK, SEUIL
+                 INTO :WS-STOCK, :WS-SEUIL
+                 FROM ARTICLE
+                WHERE CODE = :WS-CODE
+           END-EXEC
+           IF SQLCODE NOT = 0
+              PERFORM 9800-ERREUR-SQL
+           END-IF
+```
+
+**Appeler une classe Java** depuis le COBOL, par exemple pour la date du jour :
+
+```cobol
+       REPOSITORY.
+           CLASS LOCAL-DATE AS "java.time.LocalDate".
+       ...
+           SET WS-AUJOURDHUI TO LOCAL-DATE:>now()
+```
+
+**Écrans graphiques** : isCOBOL affiche les `SCREEN SECTION` avec des contrôles graphiques (champs, listes, boutons) au lieu d'un écran texte, et peut les servir dans un navigateur. C'est une voie pour « refaire les écrans » sans réécrire les règles de gestion.
+
+**Fichiers indexés** : en production, le fichier articles serait un fichier indexé (isCOBOL JISAM ou c-tree), lu par clé (`READ ... KEY IS`), au lieu d'être chargé en mémoire.
 
 ## Ce que montre le code
 

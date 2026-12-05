@@ -14,20 +14,20 @@ for f in RAPPORT.TXT BONS.TXT PREPA.DAT REJETS.DAT ARTICLES-MAJ.DAT STOCK.csv; d
 done
 
 tmp=$(mktemp -d)
-export CSD_DATE_TRAITEMENT=20261206 DD_COMMANDES=data/COMMANDES.DAT
-export DD_ARTMAJ=$tmp/a DD_PREPA=$tmp/p DD_REJETS=$tmp/r DD_RAPPORT=$tmp/t
+export CSD_DATE_TRAITEMENT=20261206 COMMANDES=data/COMMANDES.DAT
+export ARTMAJ=$tmp/a PREPA=$tmp/p REJETS=$tmp/r RAPPORT=$tmp/t
 
 echo "Test 2 : fichier articles non trie -> arret code 16"
 sort -r data/ARTICLES.DAT > "$tmp/articles_desordre.dat"
-DD_ARTICLES=$tmp/articles_desordre.dat ./bin/csdprep > /dev/null 2>&1; rc=$?
+ARTICLES=$tmp/articles_desordre.dat ./bin/csdprep > /dev/null 2>&1; rc=$?
 [ "$rc" = "16" ]; check $? "code retour 16"
 
 echo "Test 3 : fichier articles absent -> arret code 16"
-DD_ARTICLES=$tmp/inexistant.dat ./bin/csdprep > /dev/null 2>&1; rc=$?
+ARTICLES=$tmp/inexistant.dat ./bin/csdprep > /dev/null 2>&1; rc=$?
 [ "$rc" = "16" ]; check $? "code retour 16"
 
 echo "Test 4 : autre date de livraison -> toutes les lignes rejetees E04"
-DD_ARTICLES=data/ARTICLES.DAT CSD_DATE_TRAITEMENT=20261207 ./bin/csdprep > /dev/null
+ARTICLES=data/ARTICLES.DAT CSD_DATE_TRAITEMENT=20261207 ./bin/csdprep > /dev/null
 n=$(grep -c " E04 " "$tmp/r"); t=$(grep -c . data/COMMANDES.DAT)
 # les lignes en erreur de quantite sont rejetees avant le controle de date
 [ "$n" = "$((t-2))" ]; check $? "$n lignes rejetees E04 sur $t"

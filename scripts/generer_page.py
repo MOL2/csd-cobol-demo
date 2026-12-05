@@ -35,6 +35,7 @@ ONGLETS_CODE = [
     ("COMMANDE.cpy", "copy/COMMANDE.cpy", "cobol"),
     ("PREPA.cpy", "copy/PREPA.cpy", "cobol"),
     ("run.sh", "run.sh", ""),
+    ("iscobol.properties", "iscobol.properties", ""),
 ]
 ONGLETS_SORTIES = [
     ("BONS.TXT (opérateurs)", "tests/attendu/BONS.TXT"),
@@ -106,7 +107,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <header><div class="contenu">
   <h1>Batch COBOL de préparation des livraisons magasins</h1>
   <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
-  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
+  <div class="badges"><span>COBOL 85 compatible isCOBOL</span><span>Testé avec GnuCOBOL 3</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
 </div></header>
 <main>
 
@@ -144,6 +145,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
+    <tr><td>Compatible isCOBOL</td><td>COBOL 85 standard, sans extension propre à un compilateur. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> et un fichier de propriétés : le même script lance la chaîne avec <code class="inline">iscrun</code> (isCOBOL, JVM) ou GnuCOBOL.</td></tr>
     <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
   </table>
 </section>
@@ -164,7 +166,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
     <li><b>Parcours de prélèvement</b> : suivre l'ordre réel des allées et des emplacements, ou éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.</li>
     <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
-    <li><b>Modernisation progressive</b> : l'export CSV ouvre déjà les données sans toucher au batch. Ensuite, une base relationnelle partagée, puis des écrans web au-dessus, avec les tests de non-régression comme filet de sécurité.</li>
+    <li><b>Modernisation progressive avec isCOBOL</b> : l'export CSV ouvre déjà les données sans toucher au batch. isCOBOL permet ensuite le SQL embarqué (JDBC) vers une base relationnelle, l'appel de classes Java depuis le COBOL et des écrans graphiques ou web, avec les tests de non-régression comme filet de sécurité.</li>
   </ul>
 </section>
 
@@ -173,7 +175,11 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
 make build                  # compile les trois programmes
 ./run.sh                    # lance la chaîne batch
-make test                   # tests de non-régression</code></pre>
+make test                   # tests de non-régression
+
+# Avec isCOBOL (Veryant)
+make build-iscobol          # iscc : classes Java
+COBOL=iscobol ./run.sh      # iscrun -c iscobol.properties ...</code></pre>
 </section>
 
 </main>
