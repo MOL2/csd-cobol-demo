@@ -107,6 +107,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <header><div class="contenu">
   <h1>Batch COBOL de préparation des livraisons magasins</h1>
   <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
+  <p style="margin-top:18px"><a href="maquette.html" style="display:inline-block;background:#fff;color:#12324a;font-weight:600;padding:9px 18px;border-radius:999px;text-decoration:none">Voir la maquette web de l'outil →</a></p>
   <div class="badges"><span>COBOL 85 compatible isCOBOL</span><span>Testé avec GnuCOBOL 3</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
 </div></header>
 <main>
@@ -158,6 +159,11 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <section>
   <h2>Les sorties d'exécution</h2>
   {onglets("sortie", ONGLETS_SORTIES)}
+</section>
+
+<section>
+  <h2>Une interface web au-dessus du batch</h2>
+  <p>La <a href="maquette.html">maquette web</a> montre à quoi pourrait ressembler un écran moderne de l'outil, sans toucher au traitement COBOL : tableau de bord du matin, commandes reçues par magasin avec leur statut, bons de préparation à cocher sur tablette par les opérateurs, stock avec les seuils de réapprovisionnement, et lignes rejetées à corriger. Elle est alimentée par les fichiers réellement produits par le batch.</p>
 </section>
 
 <section>

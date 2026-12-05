@@ -36,7 +36,7 @@ data/                données d'exemple (9 articles savoyards, 19 lignes de comm
 run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes), GnuCOBOL ou isCOBOL
 iscobol.properties   configuration isCOBOL (noms de fichiers, date de traitement)
 tests/test.sh        tests de non-régression + sorties de référence (tests/attendu)
-docs/                page web de présentation (statique, à déposer sur un hébergeur)
+docs/                page de présentation et maquette web (statiques, à déposer sur un hébergeur)
 ```
 
 ## Lancer la démo
@@ -69,6 +69,18 @@ COBOL=iscobol ./run.sh        # iscrun -c iscobol.properties CSDPREP, puis CSDBO
 Je n'ai pas de licence isCOBOL : la chaîne a été testée avec GnuCOBOL, et le chemin isCOBOL du script avec un `iscrun` simulé. Les options de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
 
 Sources : [fichiers et variables d'environnement](https://support.veryant.com/phpkb/print.php?id=123), [renommer un ASSIGN TO par propriété](https://support.veryant.com/phpkb/print.php?id=273), [propriétés en ligne de commande](https://support.veryant.com/phpkb/print.php?id=31).
+
+## Maquette web
+
+`docs/maquette.html` est une maquette d'interface moderne au-dessus du batch, sans modifier le traitement COBOL :
+
+- **Tableau de bord** : lignes reçues, colis à préparer, taux de service, valeur à livrer, alertes, et préparation par magasin ;
+- **Commandes** : toutes les lignes avec leur statut (complet, partiel, rupture), filtrables par magasin et par statut ;
+- **Préparation** : le bon de chaque magasin, rangé par zone, à cocher sur tablette par l'opérateur, avec une barre de progression ;
+- **Stock** : stock restant face au seuil de réapprovisionnement, et quantité à commander ;
+- **Rejets** : les lignes refusées par le contrôle, avec leur motif.
+
+Elle est générée par `python3 scripts/generer_maquette.py` à partir des fichiers produits par le batch (`tests/attendu`) : un seul fichier HTML, sans dépendance. Dans un vrai projet, ces données viendraient d'une API ou d'une base alimentée par isCOBOL (SQL embarqué, appel Java).
 
 ## Ce qu'isCOBOL permettrait d'ajouter
 
