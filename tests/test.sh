@@ -9,7 +9,7 @@ check() { if [ "$1" = "0" ]; then echo "  OK   $2"; ok=$((ok+1)); else echo "  K
 echo "Test 1 : chaine complete sur les donnees d'exemple"
 ./run.sh 20261206 > /dev/null; rc=$?
 [ "$rc" = "4" ]; check $? "code retour 4 (rejets presents)"
-for f in RAPPORT.TXT PREPA.DAT REJETS.DAT ARTICLES-MAJ.DAT STOCK.csv; do
+for f in RAPPORT.TXT BONS.TXT PREPA.DAT REJETS.DAT ARTICLES-MAJ.DAT STOCK.csv; do
   diff -q "out/$f" "tests/attendu/$f" > /dev/null; check $? "$f identique a la reference"
 done
 

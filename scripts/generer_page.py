@@ -29,6 +29,7 @@ def bloc(chemin, langue=""):
 
 ONGLETS_CODE = [
     ("CSDPREP.cbl", "src/CSDPREP.cbl", "cobol"),
+    ("CSDBONS.cbl", "src/CSDBONS.cbl", "cobol"),
     ("CSDEXPRT.cbl", "src/CSDEXPRT.cbl", "cobol"),
     ("ARTICLE.cpy", "copy/ARTICLE.cpy", "cobol"),
     ("COMMANDE.cpy", "copy/COMMANDE.cpy", "cobol"),
@@ -36,6 +37,7 @@ ONGLETS_CODE = [
     ("run.sh", "run.sh", ""),
 ]
 ONGLETS_SORTIES = [
+    ("BONS.TXT (opérateurs)", "tests/attendu/BONS.TXT"),
     ("RAPPORT.TXT", "tests/attendu/RAPPORT.TXT"),
     ("REJETS.DAT", "tests/attendu/REJETS.DAT"),
     ("PREPA.DAT", "tests/attendu/PREPA.DAT"),
@@ -54,7 +56,7 @@ def onglets(groupe, items):
         panneaux.append(f'<div class="panneau{actif}" id="{groupe}-{i}" data-groupe="{groupe}">{bloc(chemin, langue)}</div>')
     return f'<div class="onglets">{"".join(boutons)}</div>' + "".join(panneaux)
 
-nb_lignes = sum(len(lire(p).split("\n")) for _, p, _ in ONGLETS_CODE[:5])
+nb_lignes = sum(len(lire(p).split("\n")) for _, p, l in ONGLETS_CODE if l == "cobol")
 
 PAGE = f"""<!DOCTYPE html>
 <html lang="fr">
@@ -103,8 +105,8 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <body>
 <header><div class="contenu">
   <h1>Batch COBOL de préparation des livraisons magasins</h1>
-  <p>Un projet de démonstration pour une plateforme logistique de produits frais : contrôle des commandes des magasins, réservation du stock, lignes de préparation pour l'entrepôt, compte rendu d'exploitation et alertes de réapprovisionnement.</p>
-  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Export CSV</span></div>
+  <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
+  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
 </div></header>
 <main>
 
@@ -113,7 +115,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
   <div class="grille">
     <div class="carte"><b>1. Contrôler</b><p>Chaque ligne de commande est vérifiée. Une ligne fausse est rejetée avec un code et un motif.</p></div>
     <div class="carte"><b>2. Réserver le stock</b><p>Service complet, partiel ou rupture, article par article.</p></div>
-    <div class="carte"><b>3. Préparer</b><p>Les lignes de préparation partent vers l'entrepôt (WMS, trieur).</p></div>
+    <div class="carte"><b>3. Transmettre aux opérateurs</b><p>Un bon de préparation par magasin, rangé par zone de l'entrepôt, à cocher pendant le prélèvement.</p></div>
     <div class="carte"><b>4. Rendre compte</b><p>Détail et total par magasin, taux de service, valeur à livrer, articles à réapprovisionner.</p></div>
   </div>
 </section>
@@ -123,6 +125,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
   <div class="chiffres">
     <div><strong>19</strong><span>lignes de commande lues</span></div>
     <div><strong>4</strong><span>lignes rejetées avec motif</span></div>
+    <div><strong>4</strong><span>bons de préparation édités</span></div>
     <div><strong>405</strong><span>colis à préparer</span></div>
     <div><strong>96 %</strong><span>taux de service colis</span></div>
     <div><strong>7</strong><span>alertes de réapprovisionnement</span></div>
@@ -136,6 +139,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <tr><td>Copybooks (<code class="inline">COPY</code>)</td><td>Un seul descriptif d'enregistrement partagé par tous les programmes.</td></tr>
     <tr><td><code class="inline">SORT</code> avec procédure de sortie</td><td>Trier les commandes par magasin et les traiter au fil du tri.</td></tr>
     <tr><td>Rupture de contrôle</td><td>Entête, détail et total par magasin, comme dans tout état batch.</td></tr>
+    <tr><td>Double rupture</td><td>Les bons de préparation : un bon par magasin, un bloc par zone de l'entrepôt, avec des totaux à chaque niveau.</td></tr>
     <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
@@ -158,6 +162,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
   <h2>Pistes d'évolution</h2>
   <ul>
     <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
+    <li><b>Parcours de prélèvement</b> : suivre l'ordre réel des allées et des emplacements, ou éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.</li>
     <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
     <li><b>Modernisation progressive</b> : l'export CSV ouvre déjà les données sans toucher au batch. Ensuite, une base relationnelle partagée, puis des écrans web au-dessus, avec les tests de non-régression comme filet de sécurité.</li>
   </ul>
@@ -166,7 +171,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <section>
   <h2>Lancer la démo</h2>
 <pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
-make build                  # compile les deux programmes
+make build                  # compile les trois programmes
 ./run.sh                    # lance la chaîne batch
 make test                   # tests de non-régression</code></pre>
 </section>

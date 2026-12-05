@@ -10,10 +10,18 @@ Chaque soir, les magasins envoient leurs commandes pour une livraison le lendema
 
 1. **Contrôler** chaque ligne de commande et rejeter les lignes fausses avec un motif clair.
 2. **Réserver le stock** article par article : service complet, partiel, ou rupture.
-3. **Produire les lignes de préparation** pour l'entrepôt (le fichier qui partirait vers le WMS ou le trieur).
+3. **Transmettre la préparation aux opérateurs** : le fichier de lignes de préparation pour le WMS ou le trieur, et des **bons de préparation imprimables**, un par magasin, rangés par zone de l'entrepôt.
 4. **Éditer un compte rendu** pour l'exploitation : détail et total par magasin, taux de service, valeur à livrer.
 5. **Alerter sur le réapprovisionnement** : articles passés sous leur seuil, avec une quantité à commander.
 6. **Mettre à jour le stock** et l'**exporter en CSV** pour d'autres outils.
+
+```
+COMMANDES.DAT ─┐
+               ├─> CSDPREP ──> PREPA.DAT ──> CSDBONS ──> BONS.TXT (opérateurs)
+ARTICLES.DAT ──┘      │
+                      ├──> RAPPORT.TXT, REJETS.DAT
+                      └──> ARTICLES-MAJ.DAT ──> CSDEXPRT ──> STOCK.csv
+```
 
 ## Structure
 
@@ -22,9 +30,10 @@ copy/ARTICLE.cpy     fiche article (60 car.)  : code, libellé, rayon, stock, se
 copy/COMMANDE.cpy    ligne de commande (40 car.) : n°, magasin, date, article, quantité
 copy/PREPA.cpy       ligne de préparation (50 car.) vers l'entrepôt
 src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte rendu
-src/CSDEXPRT.cbl     étape 2 : export CSV du stock mis à jour
+src/CSDBONS.cbl      étape 2 : bons de préparation pour les opérateurs
+src/CSDEXPRT.cbl     étape 3 : export CSV du stock mis à jour
 data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
-run.sh               la chaîne batch (l'équivalent d'un JCL à deux étapes)
+run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes)
 tests/test.sh        tests de non-régression + sorties de référence (tests/attendu)
 docs/                page web de présentation (statique, à déposer sur un hébergeur)
 ```
@@ -33,12 +42,12 @@ docs/                page web de présentation (statique, à déposer sur un hé
 
 ```bash
 sudo apt install gnucobol     # ou : brew install gnucobol
-make build                    # compile les deux programmes dans bin/
+make build                    # compile les trois programmes dans bin/
 ./run.sh                      # lance la chaîne sur les données d'exemple
 make test                     # rejoue la chaîne et compare aux sorties de référence
 ```
 
-Les résultats sont dans `out/` : `RAPPORT.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`.
+Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`.
 
 `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
 
@@ -48,7 +57,9 @@ Les résultats sont dans `out/` : `RAPPORT.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ART
 |---|---|---|
 | Copybooks (`COPY`) | `copy/*.cpy` | Un seul descriptif d'enregistrement partagé par tous les programmes |
 | `SORT ... USING ... OUTPUT PROCEDURE` | `0000-PRINCIPAL`, `3000-` | Trier les commandes par magasin puis les traiter au fil du tri |
-| Rupture de contrôle | `3000-` à `3800-` | Entête, détail et total par magasin, comme dans tout état batch |
+| Rupture de contrôle | `CSDPREP 3000-` à `3800-` | Entête, détail et total par magasin, comme dans tout état batch |
+| Double rupture | `CSDBONS 3000-` | Un bon par magasin, un bloc par zone, avec totaux à chaque niveau |
+| `REDEFINES` + table en `VALUE` | `CSDBONS WS-ZONES` | Table des zones de l'entrepôt (libellé, température) écrite dans le programme |
 | Table en mémoire + `SEARCH ALL` | `2000-`, `3300-` | Recherche dichotomique d'un article. Le programme vérifie que le fichier est trié, sinon il s'arrête |
 | `EVALUATE TRUE` | `3300-`, `3400-` | Règles de gestion lisibles : un contrôle, un motif |
 | `FILE STATUS` + code retour | `9900-`, `9000-` | 0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne s'arrête au-delà de 4 |
@@ -67,6 +78,29 @@ Les résultats sont dans `out/` : `RAPPORT.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ART
 
 Statuts de préparation : **C** complet, **P** partiel (on sert le stock restant), **R** rupture (rien servi).
 
+## Les bons de préparation
+
+`CSDBONS` transforme les lignes de préparation en bons que les opérateurs emportent dans l'entrepôt :
+
+- un bon numéroté par magasin, avec la date de livraison ;
+- les lignes regroupées par zone (boucherie, charcuterie, fruits et légumes, crémerie, traiteur) avec la température de la zone, pour prélever une zone après l'autre ;
+- pour chaque ligne : une case à cocher, la quantité à prélever, une place pour noter la quantité réellement prélevée et le numéro de commande ;
+- les services partiels rappellent la quantité commandée, les ruptures sont marquées « ne pas prélever » et comptées en bas du bon pour le chef de quai ;
+- en pied de bon : total de lignes et de colis, nom du préparateur, heures de début et de fin, quai de chargement.
+
+Extrait (`out/BONS.TXT`) :
+
+```
+BON DE PREPARATION N. 0004                               Livraison du 06/12/2026
+Magasin : MAG04
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+    -   300050  Diots de Savoie 6x400g          RUPTURE, NE PAS PREL. C0000105
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100205  Salade batavia x12                  10 colis _______  C0000105
+                > service partiel : demande    15 colis
+```
+
 Quantité de réapprovisionnement proposée : `2 × seuil − stock restant`.
 
 ## Limites assumées et pistes d'évolution
@@ -75,5 +109,6 @@ C'est une démonstration, pas un logiciel de production. Les limites sont des su
 
 - **Priorité entre magasins** : le stock est servi dans l'ordre du tri (magasin par magasin). En réalité, on répartirait une rupture au prorata des demandes, ou selon une priorité magasin. C'est une règle à définir avec le métier.
 - **Produits frais** : pas de gestion des lots ni des DLC (premier périmé, premier sorti). Ce serait la prochaine évolution.
+- **Ordre de prélèvement** : les zones sortent dans l'ordre de leur code. Dans un vrai entrepôt, on suivrait l'ordre du parcours (et l'emplacement de chaque article), et on pourrait éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.
 - **Fichiers séquentiels** : en production, le stock serait plutôt dans un fichier indexé ou une base de données.
 - **Modernisation progressive** : l'export CSV (`CSDEXPRT`) montre une première étape sans risque. Le batch COBOL reste maître et les données deviennent lisibles par un tableur, une base SQL ou une application web. Les étapes suivantes seraient une base relationnelle partagée, puis des écrans web au-dessus, en gardant les tests de non-régression pour vérifier que les résultats ne changent pas.

@@ -1,0 +1,106 @@
+================================================================================
+BON DE PREPARATION N. 0001                               Livraison du 06/12/2026
+Magasin : MAG01
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+  [   ] 300050  Diots de Savoie 6x400g               8 colis _______  C0000101
+  [   ] 300120  Jambon cru Savoie 1kg x2             3 colis _______  C0000104
+                Total zone :   2 ligne(s)     11 colis
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100101  Pommes Savoie IGP 6kg               20 colis _______  C0000101
+                Total zone :   1 ligne(s)     20 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200110  Reblochon Savoie AOP x6             10 colis _______  C0000101
+  [   ] 200220  Tomme Savoie IGP 1,5kg x4           15 colis _______  C0000104
+                Total zone :   2 ligne(s)     25 colis
+================================================================================
+TOTAL DU BON       :    5 ligne(s) a prelev.     56 colis
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
+================================================================================
+BON DE PREPARATION N. 0002                               Livraison du 06/12/2026
+Magasin : MAG02
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100205  Salade batavia x12                  20 colis _______  C0000102
+                Total zone :   1 ligne(s)     20 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200220  Tomme Savoie IGP 1,5kg x4           10 colis _______  C0000102
+                > service partiel : demande    15 colis
+                Total zone :   1 ligne(s)     10 colis
+--------------------------------------------------------------------------------
+ZONE : TRA - Traiteur             temperature  0 a 3 C
+  [   ] 500030  Tartiflette 2kg x2                  12 colis _______  C0000102
+                Total zone :   1 ligne(s)     12 colis
+================================================================================
+TOTAL DU BON       :    3 ligne(s) a prelev.     42 colis
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
+================================================================================
+BON DE PREPARATION N. 0003                               Livraison du 06/12/2026
+Magasin : MAG03
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : BOU - Boucherie            temperature  0 a 2 C
+  [   ] 400010  Boeuf hache 5% 10x250g              40 colis _______  C0000103
+                Total zone :   1 ligne(s)     40 colis
+--------------------------------------------------------------------------------
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+  [   ] 300050  Diots de Savoie 6x400g               7 colis _______  C0000103
+                > service partiel : demande    10 colis
+                Total zone :   1 ligne(s)      7 colis
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100101  Pommes Savoie IGP 6kg               60 colis _______  C0000103
+                Total zone :   1 ligne(s)     60 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200315  Yaourt nature 4x125g x12           150 colis _______  C0000103
+                Total zone :   1 ligne(s)    150 colis
+================================================================================
+TOTAL DU BON       :    4 ligne(s) a prelev.    257 colis
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
+================================================================================
+BON DE PREPARATION N. 0004                               Livraison du 06/12/2026
+Magasin : MAG04
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+    -   300050  Diots de Savoie 6x400g          RUPTURE, NE PAS PREL. C0000105
+                Total zone :   0 ligne(s)      0 colis
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100205  Salade batavia x12                  10 colis _______  C0000105
+                > service partiel : demande    15 colis
+                Total zone :   1 ligne(s)     10 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200110  Reblochon Savoie AOP x6             40 colis _______  C0000105
+                Total zone :   1 ligne(s)     40 colis
+================================================================================
+TOTAL DU BON       :    2 ligne(s) a prelev.     50 colis
+Lignes en rupture   :   1  (a signaler au chef de quai)
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
