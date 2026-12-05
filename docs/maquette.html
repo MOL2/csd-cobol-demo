@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette web : préparation des livraisons magasins</title>
+<style>
+:root {
+  --fond:#f3f4f6; --carte:#fff; --texte:#1f2933; --doux:#5f6b7a; --bord:#e1e4e8;
+  --nav:#12324a; --nav-texte:#cfdce6; --accent:#1f6fa8;
+  --ok:#1e7d4f; --ok-fond:#e3f4ea; --partiel:#9a6200; --partiel-fond:#fdf1d8;
+  --rupture:#b42318; --rupture-fond:#fde7e5; --gris-fond:#eceef1;
+}
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fond); color:var(--texte); }
+.app { display:grid; grid-template-columns:230px minmax(0,1fr); min-height:100vh; }
+.app > * { min-width:0; }
+nav { background:var(--nav); color:var(--nav-texte); padding:20px 14px; position:sticky; top:0; height:100vh; }
+.logo { color:#fff; font-weight:700; font-size:1.05rem; margin:0 8px 4px; }
+.logo small { display:block; font-weight:400; color:var(--nav-texte); font-size:.8rem; }
+nav ul { list-style:none; margin:24px 0 0; padding:0; }
+nav button { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; border-radius:8px; cursor:pointer; color:var(--nav-texte); }
+nav button:hover { background:rgba(255,255,255,.08); }
+nav button[aria-current="page"] { background:rgba(255,255,255,.14); color:#fff; font-weight:600; }
+nav button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.pastille { margin-left:auto; background:rgba(255,255,255,.18); color:#fff; border-radius:999px; font-size:.75rem; padding:0 8px; }
+.pastille.alerte { background:#d9822b; }
+.note-nav { position:absolute; bottom:18px; left:14px; right:14px; font-size:.75rem; color:#9fb3c3; }
+main { padding:24px 32px 48px; max-width:1200px; width:100%; }
+.entete { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:20px; }
+.entete h1 { margin:0; font-size:1.5rem; }
+.entete p { margin:2px 0 0; color:var(--doux); }
+.batch { display:flex; align-items:center; gap:8px; background:var(--carte); border:1px solid var(--bord); border-radius:999px; padding:6px 14px; font-size:.88rem; }
+.point { width:9px; height:9px; border-radius:50%; background:#d9822b; }
+.grille-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; margin-bottom:22px; }
+.kpi { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:16px 18px; }
+.kpi .valeur { font-size:1.5rem; white-space:nowrap; font-weight:700; line-height:1.2; }
+.kpi .libelle { color:var(--doux); font-size:.88rem; }
+.kpi .sous { font-size:.8rem; color:var(--doux); margin-top:4px; }
+.carte { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:18px 20px; margin-bottom:20px; }
+.carte h2 { font-size:1.05rem; margin:0 0 14px; display:flex; align-items:center; gap:8px; }
+.deux { display:grid; grid-template-columns:1.4fr 1fr; gap:20px; }
+table { width:100%; border-collapse:collapse; font-size:.92rem; }
+th { text-align:left; font-weight:600; color:var(--doux); font-size:.8rem; text-transform:uppercase; letter-spacing:.03em; padding:8px 10px; border-bottom:1px solid var(--bord); }
+td { padding:9px 10px; border-bottom:1px solid var(--bord); vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.statut { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:2px 10px; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.statut.C { background:var(--ok-fond); color:var(--ok); }
+.statut.P { background:var(--partiel-fond); color:var(--partiel); }
+.statut.R { background:var(--rupture-fond); color:var(--rupture); }
+.statut.X { background:var(--gris-fond); color:var(--doux); }
+.barre { height:8px; background:var(--gris-fond); border-radius:999px; overflow:hidden; display:flex; }
+.barre span { display:block; height:100%; }
+.legende { display:flex; flex-wrap:wrap; gap:14px; font-size:.8rem; color:var(--doux); margin-top:8px; }
+.legende i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.filtres { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.filtres button { font:inherit; font-size:.85rem; border:1px solid var(--bord); background:var(--carte); border-radius:999px; padding:5px 14px; cursor:pointer; }
+.filtres button[aria-pressed="true"] { background:var(--nav); border-color:var(--nav); color:#fff; }
+.mag-ligne { display:grid; grid-template-columns:70px 1fr 90px; gap:12px; align-items:center; padding:8px 0; }
+.mag-ligne b { font-size:.92rem; }
+.mag-ligne .droite { text-align:right; font-size:.85rem; color:var(--doux); }
+.zone { border:1px solid var(--bord); border-radius:10px; margin-bottom:14px; overflow:hidden; }
+.zone-tete { display:flex; justify-content:space-between; align-items:center; background:#f7f8fa; padding:10px 14px; font-weight:600; }
+.zone-tete small { font-weight:400; color:var(--doux); }
+.ligne-prep { display:grid; grid-template-columns:34px 1fr auto; gap:12px; align-items:center; padding:12px 14px; border-top:1px solid var(--bord); }
+.ligne-prep input[type=checkbox] { width:22px; height:22px; accent-color:var(--ok); cursor:pointer; }
+.ligne-prep.faite { background:#f4fbf7; }
+.ligne-prep.faite .art { text-decoration:line-through; color:var(--doux); }
+.ligne-prep .art small { display:block; color:var(--doux); font-size:.8rem; }
+.qte { font-size:1.3rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.qte small { display:block; font-size:.75rem; font-weight:400; color:var(--doux); }
+.ligne-prep.rupture { background:var(--rupture-fond); }
+.ligne-prep.rupture .qte { color:var(--rupture); font-size:.95rem; }
+.progres { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.progres .barre { flex:1; height:12px; }
+.progres .barre span { background:var(--ok); transition:width .25s; }
+.stock-ligne { display:grid; grid-template-columns:1fr 2fr 110px; gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--bord); }
+.stock-ligne:last-child { border-bottom:none; }
+.stock-ligne small { display:block; color:var(--doux); font-size:.8rem; }
+.jauge { position:relative; height:14px; background:var(--gris-fond); border-radius:999px; }
+.jauge .rempli { position:absolute; left:0; top:0; bottom:0; border-radius:999px; }
+.jauge .seuil { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--texte); }
+.vide { color:var(--doux); font-style:italic; }
+.bandeau { background:#eaf2f8; border:1px solid #c9dceb; color:#1c4966; border-radius:10px; padding:10px 14px; font-size:.88rem; margin-bottom:20px; }
+.bouton { font:inherit; font-size:.85rem; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:8px; padding:5px 12px; cursor:pointer; }
+.cache { display:none; }
+@media (max-width: 860px) {
+  .app { grid-template-columns:minmax(0,1fr); }
+  .batch { font-size:.8rem; }
+  nav { position:static; height:auto; padding:12px; }
+  nav ul { display:flex; overflow-x:auto; margin-top:10px; gap:4px; }
+  nav button { white-space:nowrap; }
+  .note-nav { display:none; }
+  main { padding:18px 14px 40px; }
+  .deux { grid-template-columns:1fr; }
+  .stock-ligne { grid-template-columns:1fr; gap:6px; }
+  .table-scroll { overflow-x:auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav aria-label="Navigation principale">
+    <div class="logo">Plateforme frais<small>Préparation des livraisons</small></div>
+    <ul>
+      <li><button data-vue="tableau" aria-current="page">Tableau de bord</button></li>
+      <li><button data-vue="commandes">Commandes <span class="pastille" id="nb-commandes"></span></button></li>
+      <li><button data-vue="preparation">Préparation</button></li>
+      <li><button data-vue="stock">Stock <span class="pastille alerte" id="nb-alertes"></span></button></li>
+      <li><button data-vue="rejets">Rejets <span class="pastille alerte" id="nb-rejets"></span></button></li>
+    </ul>
+    <div class="note-nav">Maquette · données issues du batch COBOL de démonstration</div>
+  </nav>
+
+  <main>
+    <div class="entete">
+      <div>
+        <h1 id="titre">Tableau de bord</h1>
+        <p>Livraisons du <span class="date"></span></p>
+      </div>
+      <div class="batch" title="Code retour du traitement de nuit CSDPREP"><span class="point"></span>Batch de nuit terminé · code retour <b id="rc"></b> (rejets à traiter)</div>
+    </div>
+
+    <div class="bandeau">Maquette d'écran moderne au-dessus du batch COBOL existant : les chiffres ci-dessous sont lus dans les fichiers produits par les programmes CSDPREP et CSDBONS, sans modifier le traitement.</div>
+
+    <!-- Tableau de bord -->
+    <section id="vue-tableau">
+      <div class="grille-kpi" id="kpis"></div>
+      <div class="deux">
+        <div class="carte">
+          <h2>Préparation par magasin</h2>
+          <div id="par-magasin"></div>
+          <div class="legende"><span><i style="background:var(--ok)"></i>Servi</span><span><i style="background:var(--rupture)"></i>Manquant</span></div>
+        </div>
+        <div class="carte">
+          <h2>À traiter ce matin</h2>
+          <div id="a-traiter"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Commandes -->
+    <section id="vue-commandes" class="cache">
+      <div class="carte">
+        <div class="filtres" id="filtre-magasin" role="group" aria-label="Filtrer par magasin"></div>
+        <div class="filtres" id="filtre-statut" role="group" aria-label="Filtrer par statut"></div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Magasin</th><th>Commande</th><th>Article</th><th>Zone</th><th class="num">Demandé</th><th class="num">Servi</th><th>Statut</th><th class="num">Montant HT</th></tr></thead>
+          <tbody id="table-commandes"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- Préparation (vue opérateur) -->
+    <section id="vue-preparation" class="cache">
+      <div class="carte">
+        <div class="filtres" id="choix-bon" role="group" aria-label="Choisir un bon de préparation"></div>
+        <div class="progres"><b id="progres-texte"></b><div class="barre"><span id="progres-barre" style="width:0"></span></div></div>
+        <div id="bon"></div>
+        <p class="sous" style="color:var(--doux);font-size:.85rem">Sur tablette, l'opérateur coche chaque ligne prélevée. Aujourd'hui, le même bon est imprimé par CSDBONS.</p>
+      </div>
+    </section>
+
+    <!-- Stock -->
+    <section id="vue-stock" class="cache">
+      <div class="carte">
+        <h2>Stock après réservation</h2>
+        <div class="legende" style="margin:-6px 0 10px"><span><i style="background:var(--ok)"></i>Au-dessus du seuil</span><span><i style="background:#d9822b"></i>Sous le seuil</span><span><i style="background:var(--texte);width:3px"></i>Seuil de réappro</span></div>
+        <div id="liste-stock"></div>
+      </div>
+    </section>
+
+    <!-- Rejets -->
+    <section id="vue-rejets" class="cache">
+      <div class="carte">
+        <h2>Lignes rejetées par le contrôle</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Commande</th><th>Magasin</th><th>Article</th><th class="num">Quantité</th><th>Code</th><th>Motif</th><th></th></tr></thead>
+          <tbody id="table-rejets"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const DONNEES = {"dateLivraison": "06/12/2026", "codeRetour": 4, "zones": {"BOU": ["Boucherie", "0 à 2 °C"], "CHA": ["Charcuterie", "0 à 4 °C"], "FRU": ["Fruits et légumes", "4 à 6 °C"], "LAI": ["Crèmerie", "2 à 4 °C"], "TRA": ["Traiteur", "0 à 3 °C"]}, "stock": [{"code": "100101", "libelle": "Pommes Savoie IGP 6kg", "rayon": "FRU", "stock": 40, "seuil": 40, "prix": 14.5, "stockInitial": 120, "aCommander": 0}, {"code": "100205", "libelle": "Salade batavia x12", "rayon": "FRU", "stock": 0, "seuil": 50, "prix": 9.8, "stockInitial": 30, "aCommander": 100}, {"code": "200110", "libelle": "Reblochon Savoie AOP x6", "rayon": "LAI", "stock": 10, "seuil": 20, "prix": 43.2, "stockInitial": 60, "aCommander": 30}, {"code": "200220", "libelle": "Tomme Savoie IGP 1,5kg x4", "rayon": "LAI", "stock": 0, "seuil": 30, "prix": 51.6, "stockInitial": 25, "aCommander": 60}, {"code": "200315", "libelle": "Yaourt nature 4x125g x12", "rayon": "LAI", "stock": 50, "seuil": 80, "prix": 8.9, "stockInitial": 200, "aCommander": 110}, {"code": "300050", "libelle": "Diots de Savoie 6x400g", "rayon": "CHA", "stock": 0, "seuil": 10, "prix": 30.75, "stockInitial": 15, "aCommander": 20}, {"code": "300120", "libelle": "Jambon cru Savoie 1kg x2", "rayon": "CHA", "stock": 7, "seuil": 5, "prix": 46.9, "stockInitial": 10, "aCommander": 0}, {"code": "400010", "libelle": "Boeuf hache 5% 10x250g", "rayon": "BOU", "stock": 0, "seuil": 25, "prix": 27.5, "stockInitial": 40, "aCommander": 50}, {"code": "500030", "libelle": "Tartiflette 2kg x2", "rayon": "TRA", "stock": 6, "seuil": 10, "prix": 22.4, "stockInitial": 18, "aCommander": 14}], "prepa": [{"magasin": "MAG01", "commande": "C0000101", "article": "100101", "libelle": "Pommes Savoie IGP 6kg", "rayon": "FRU", "demande": 20, "servi": 20, "statut": "C", "montant": 290.0}, {"magasin": "MAG01", "commande": "C0000101", "article": "200110", "libelle": "Reblochon Savoie AOP x6", "rayon": "LAI", "demande": 10, "servi": 10, "statut": "C", "montant": 432.0}, {"magasin": "MAG01", "commande": "C0000101", "article": "300050", "libelle": "Diots de Savoie 6x400g", "rayon": "CHA", "demande": 8, "servi": 8, "statut": "C", "montant": 246.0}, {"magasin": "MAG01", "commande": "C0000104", "article": "200220", "libelle": "Tomme Savoie IGP 1,5kg x4", "rayon": "LAI", "demande": 15, "servi": 15, "statut": "C", "montant": 774.0}, {"magasin": "MAG01", "commande": "C0000104", "article": "300120", "libelle": "Jambon cru Savoie 1kg x2", "rayon": "CHA", "demande": 3, "servi": 3, "statut": "C", "montant": 140.7}, {"magasin": "MAG02", "commande": "C0000102", "article": "100205", "libelle": "Salade batavia x12", "rayon": "FRU", "demande": 20, "servi": 20, "statut": "C", "montant": 196.0}, {"magasin": "MAG02", "commande": "C0000102", "article": "200220", "libelle": "Tomme Savoie IGP 1,5kg x4", "rayon": "LAI", "demande": 15, "servi": 10, "statut": "P", "montant": 516.0}, {"magasin": "MAG02", "commande": "C0000102", "article": "500030", "libelle": "Tartiflette 2kg x2", "rayon": "TRA", "demande": 12, "servi": 12, "statut": "C", "montant": 268.8}, {"magasin": "MAG03", "commande": "C0000103", "article": "100101", "libelle": "Pommes Savoie IGP 6kg", "rayon": "FRU", "demande": 60, "servi": 60, "statut": "C", "montant": 870.0}, {"magasin": "MAG03", "commande": "C0000103", "article": "200315", "libelle": "Yaourt nature 4x125g x12", "rayon": "LAI", "demande": 150, "servi": 150, "statut": "C", "montant": 1335.0}, {"magasin": "MAG03", "commande": "C0000103", "article": "300050", "libelle": "Diots de Savoie 6x400g", "rayon": "CHA", "demande": 10, "servi": 7, "statut": "P", "montant": 215.25}, {"magasin": "MAG03", "commande": "C0000103", "article": "400010", "libelle": "Boeuf hache 5% 10x250g", "rayon": "BOU", "demande": 40, "servi": 40, "statut": "C", "montant": 1100.0}, {"magasin": "MAG04", "commande": "C0000105", "article": "100205", "libelle": "Salade batavia x12", "rayon": "FRU", "demande": 15, "servi": 10, "statut": "P", "montant": 98.0}, {"magasin": "MAG04", "commande": "C0000105", "article": "200110", "libelle": "Reblochon Savoie AOP x6", "rayon": "LAI", "demande": 40, "servi": 40, "statut": "C", "montant": 1728.0}, {"magasin": "MAG04", "commande": "C0000105", "article": "300050", "libelle": "Diots de Savoie 6x400g", "rayon": "CHA", "demande": 4, "servi": 0, "statut": "R", "montant": 0.0}], "rejets": [{"commande": "C0000102", "magasin": "MAG02", "date": "20261206", "article": "999999", "quantite": "00005", "code": "E05", "motif": "Article inconnu"}, {"commande": "C0000106", "magasin": "MAG02", "date": "20261205", "article": "100101", "quantite": "00005", "code": "E04", "motif": "Date de livraison hors traitement"}, {"commande": "C0000107", "magasin": "MAG03", "date": "20261206", "article": "500030", "quantite": "00000", "code": "E03", "motif": "Quantité nulle"}, {"commande": "C0000105", "magasin": "MAG04", "date": "20261206", "article": "300120", "quantite": "00A10", "code": "E02", "motif": "Quantité non numérique"}], "lignesLues": 19};
+(function () {
+  var D = DONNEES;
+  var LIB_STATUT = { C: "Complet", P: "Partiel", R: "Rupture" };
+  var eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+  var nb = new Intl.NumberFormat("fr-FR");
+  function $(id) { return document.getElementById(id); }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function zone(r) { return D.zones[r] ? D.zones[r][0] : r; }
+  function statut(s) { return '<span class="statut ' + s + '">' + LIB_STATUT[s] + "</span>"; }
+  function magasins() { return Array.from(new Set(D.prepa.map(function (l) { return l.magasin; }))).sort(); }
+
+  document.querySelectorAll(".date").forEach(function (e) { e.textContent = D.dateLivraison; });
+  $("rc").textContent = D.codeRetour;
+
+  // --- Chiffres ---
+  var demande = 0, servi = 0, montant = 0, alertes = D.stock.filter(function (a) { return a.stock < a.seuil; });
+  D.prepa.forEach(function (l) { demande += l.demande; servi += l.servi; montant += l.montant; });
+  var nbP = D.prepa.filter(function (l) { return l.statut === "P"; }).length;
+  var nbR = D.prepa.filter(function (l) { return l.statut === "R"; }).length;
+  $("nb-commandes").textContent = D.prepa.length;
+  $("nb-alertes").textContent = alertes.length;
+  $("nb-rejets").textContent = D.rejets.length;
+
+  var kpis = [
+    [D.lignesLues, "lignes de commande reçues", magasins().length + " magasins"],
+    [nb.format(servi), "colis à préparer", "sur " + nb.format(demande) + " demandés"],
+    [(servi * 100 / demande).toFixed(1).replace(".", ",") + " %", "taux de service", nbP + " partiel(s), " + nbR + " rupture(s)"],
+    [eur.format(montant), "valeur HT à livrer", ""],
+    [alertes.length, "articles à réapprovisionner", "stock sous le seuil"],
+    [D.rejets.length, "lignes rejetées", "à corriger avec les magasins"]
+  ];
+  $("kpis").innerHTML = kpis.map(function (k) {
+    return '<div class="kpi"><div class="valeur">' + k[0] + '</div><div class="libelle">' + k[1] + '</div>' + (k[2] ? '<div class="sous">' + k[2] + "</div>" : "") + "</div>";
+  }).join("");
+
+  // --- Par magasin ---
+  $("par-magasin").innerHTML = magasins().map(function (m) {
+    var ls = D.prepa.filter(function (l) { return l.magasin === m; });
+    var d = 0, s = 0; ls.forEach(function (l) { d += l.demande; s += l.servi; });
+    var pS = s * 100 / d, pM = 100 - pS;
+    return '<div class="mag-ligne"><b>' + m + '</b><div class="barre" role="img" aria-label="' + m + " : " + s + " colis servis sur " + d + '"><span style="width:' + pS + '%;background:var(--ok)"></span><span style="width:' + pM + '%;background:var(--rupture)"></span></div><div class="droite">' + s + " / " + d + " colis</div></div>";
+  }).join("");
+
+  // --- À traiter ---
+  var items = [];
+  D.prepa.filter(function (l) { return l.statut !== "C"; }).forEach(function (l) {
+    items.push(statut(l.statut) + " " + esc(l.magasin) + " · " + esc(l.libelle) + " : " + l.servi + " / " + l.demande + " colis");
+  });
+  if (D.rejets.length) items.push('<span class="statut X">Rejets</span> ' + D.rejets.length + " ligne(s) à corriger avec les magasins");
+  if (alertes.length) items.push('<span class="statut P">Réappro</span> ' + alertes.length + " article(s) à commander aux fournisseurs");
+  $("a-traiter").innerHTML = '<table><tbody>' + items.map(function (i) { return "<tr><td>" + i + "</td></tr>"; }).join("") + "</tbody></table>";
+
+  // --- Commandes ---
+  var fMag = "Tous", fStat = "Tous";
+  function boutons(id, valeurs, courant, fn) {
+    $(id).innerHTML = valeurs.map(function (v) {
+      return '<button type="button" aria-pressed="' + (v[0] === courant) + '" data-v="' + v[0] + '">' + v[1] + "</button>";
+    }).join("");
+    $(id).querySelectorAll("button").forEach(function (b) { b.onclick = function () { fn(b.dataset.v); }; });
+  }
+  function rendreCommandes() {
+    boutons("filtre-magasin", [["Tous", "Tous les magasins"]].concat(magasins().map(function (m) { return [m, m]; })), fMag, function (v) { fMag = v; rendreCommandes(); });
+    boutons("filtre-statut", [["Tous", "Tous les statuts"], ["C", "Complet"], ["P", "Partiel"], ["R", "Rupture"]], fStat, function (v) { fStat = v; rendreCommandes(); });
+    var ls = D.prepa.filter(function (l) { return (fMag === "Tous" || l.magasin === fMag) && (fStat === "Tous" || l.statut === fStat); });
+    $("table-commandes").innerHTML = ls.length ? ls.map(function (l) {
+      return "<tr><td>" + l.magasin + "</td><td>" + l.commande + "</td><td>" + esc(l.libelle) + '<br><small style="color:var(--doux)">' + l.article + "</small></td><td>" + zone(l.rayon) + '</td><td class="num">' + l.demande + '</td><td class="num">' + l.servi + "</td><td>" + statut(l.statut) + '</td><td class="num">' + eur.format(l.montant) + "</td></tr>";
+    }).join("") : '<tr><td colspan="8" class="vide">Aucune ligne pour ce filtre.</td></tr>';
+  }
+  rendreCommandes();
+
+  // --- Préparation ---
+  var bonCourant = magasins()[0], faits = {};
+  function rendreBon() {
+    boutons("choix-bon", magasins().map(function (m, i) { return [m, "Bon n° " + (i + 1) + " · " + m]; }), bonCourant, function (v) { bonCourant = v; rendreBon(); });
+    var ls = D.prepa.filter(function (l) { return l.magasin === bonCourant; });
+    var zones = Array.from(new Set(ls.map(function (l) { return l.rayon; }))).sort();
+    $("bon").innerHTML = zones.map(function (z) {
+      var lz = ls.filter(function (l) { return l.rayon === z; });
+      var colis = lz.reduce(function (t, l) { return t + l.servi; }, 0);
+      return '<div class="zone"><div class="zone-tete"><span>Zone ' + zone(z) + ' <small>· ' + (D.zones[z] ? D.zones[z][1] : "") + '</small></span><small>' + colis + " colis</small></div>" + lz.map(function (l) {
+        var cle = l.magasin + l.commande + l.article;
+        if (l.statut === "R") {
+          return '<div class="ligne-prep rupture"><span aria-hidden="true">✕</span><div class="art">' + esc(l.libelle) + "<small>" + l.article + " · commande " + l.commande + '</small></div><div class="qte">Rupture<small>ne pas prélever</small></div></div>';
+        }
+        return '<label class="ligne-prep' + (faits[cle] ? " faite" : "") + '"><input type="checkbox" data-cle="' + cle + '"' + (faits[cle] ? " checked" : "") + '><div class="art">' + esc(l.libelle) + "<small>" + l.article + " · commande " + l.commande + (l.statut === "P" ? " · partiel, demandé " + l.demande : "") + '</small></div><div class="qte">' + l.servi + "<small>colis</small></div></label>";
+      }).join("") + "</div>";
+    }).join("");
+    $("bon").querySelectorAll("input[type=checkbox]").forEach(function (c) {
+      c.onchange = function () { faits[c.dataset.cle] = c.checked; rendreBon(); };
+    });
+    var aFaire = ls.filter(function (l) { return l.statut !== "R"; });
+    var ok = aFaire.filter(function (l) { return faits[l.magasin + l.commande + l.article]; }).length;
+    $("progres-texte").textContent = ok + " / " + aFaire.length + " lignes prélevées";
+    $("progres-barre").style.width = (aFaire.length ? ok * 100 / aFaire.length : 0) + "%";
+  }
+  rendreBon();
+
+  // --- Stock ---
+  var max = Math.max.apply(null, D.stock.map(function (a) { return Math.max(a.stockInitial, a.seuil * 2); }));
+  $("liste-stock").innerHTML = D.stock.slice().sort(function (a, b) { return (a.stock / a.seuil) - (b.stock / b.seuil); }).map(function (a) {
+    var sous = a.stock < a.seuil;
+    return '<div class="stock-ligne"><div><b>' + esc(a.libelle) + "</b><small>" + a.code + " · " + zone(a.rayon) + '</small></div><div class="jauge" role="img" aria-label="Stock ' + a.stock + ", seuil " + a.seuil + '"><div class="rempli" style="width:' + (a.stock * 100 / max) + "%;background:" + (sous ? "#d9822b" : "var(--ok)") + '"></div><div class="seuil" style="left:' + (a.seuil * 100 / max) + '%"></div></div><div class="num" style="text-align:right">' + a.stock + " colis" + (sous ? '<small style="color:#9a6200">à commander : ' + a.aCommander + "</small>" : "<small>seuil " + a.seuil + "</small>") + "</div></div>";
+  }).join("");
+
+  // --- Rejets ---
+  $("table-rejets").innerHTML = D.rejets.map(function (r) {
+    return "<tr><td>" + r.commande + "</td><td>" + r.magasin + "</td><td>" + r.article + '</td><td class="num">' + esc(r.quantite) + '</td><td><span class="statut X">' + r.code + "</span></td><td>" + esc(r.motif) + '</td><td><button class="bouton" type="button" title="Dans l\'outil réel : corriger la ligne et la renvoyer au traitement">Corriger</button></td></tr>';
+  }).join("");
+
+  // --- Navigation ---
+  var TITRES = { tableau: "Tableau de bord", commandes: "Commandes reçues", preparation: "Bons de préparation", stock: "Stock et réapprovisionnement", rejets: "Rejets du contrôle" };
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll("nav button").forEach(function (x) { x.removeAttribute("aria-current"); });
+      b.setAttribute("aria-current", "page");
+      document.querySelectorAll("main section").forEach(function (s) { s.classList.add("cache"); });
+      $("vue-" + b.dataset.vue).classList.remove("cache");
+      $("titre").textContent = TITRES[b.dataset.vue];
+      location.hash = b.dataset.vue;
+    };
+  });
+  var h = location.hash.slice(1);
+  if (TITRES[h]) document.querySelector('nav button[data-vue="' + h + '"]').click();
+})();
+</script>
+</body>
+</html>
