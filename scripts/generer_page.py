@@ -188,7 +188,7 @@ make test         # tests de non-régression</code></pre>
 </section>
 
 </main>
-<footer>Projet réalisé par Maulde Regnier · décembre 2026</footer>
+<footer>Projet de Maulde Regnier · décembre 2026 · Réalisé avec l'aide d'une IA</footer>
 <script>
 document.querySelectorAll('.onglet').forEach(function (b) {{
   b.addEventListener('click', function () {{

@@ -165,3 +165,7 @@ C'est une démonstration, pas un logiciel de production. Les limites sont des su
 - **Accès SQL** : Lire les fichiers en SQL via ODBC, comme le permet isCOBOL avec c-tree. Les programmes ne changent pas, seuls les fichiers passent sous c-tree.
 - **Fichiers séquentiels** : en production, le stock serait plutôt dans un fichier indexé ou une base de données.
 - **Modernisation progressive** : l'export CSV (`CSDEXPRT`) montre une première étape sans risque. Le batch COBOL reste maître et les données deviennent lisibles par un tableur, une base SQL ou une application web. Les étapes suivantes seraient une base relationnelle partagée, puis des écrans web au-dessus, en gardant les tests de non-régression pour vérifier que les résultats ne changent pas.
+
+---
+
+Projet de Maulde Regnier, réalisé avec l'aide d'une IA.
