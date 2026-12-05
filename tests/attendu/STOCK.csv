@@ -1,0 +1,10 @@
+code;libelle;rayon;stock;seuil;prix_ht;alerte
+100101;Pommes Savoie IGP 6kg;FRU;40;40;14.50;non
+100205;Salade batavia x12;FRU;0;50;9.80;oui
+200110;Reblochon Savoie AOP x6;LAI;10;20;43.20;oui
+200220;Tomme Savoie IGP 1,5kg x4;LAI;0;30;51.60;oui
+200315;Yaourt nature 4x125g x12;LAI;50;80;8.90;oui
+300050;Diots de Savoie 6x400g;CHA;0;10;30.75;oui
+300120;Jambon cru Savoie 1kg x2;CHA;7;5;46.90;non
+400010;Boeuf hache 5% 10x250g;BOU;0;25;27.50;oui
+500030;Tartiflette 2kg x2;TRA;6;10;22.40;oui

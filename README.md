@@ -1,0 +1,79 @@
+# CSD COBOL : batch de préparation des livraisons magasins
+
+Petit projet COBOL de démonstration, écrit par Maulde Regnier pour montrer comment j'aborde un outil de gestion commerciale et logistique en COBOL, comme celui d'une plateforme de produits frais qui livre des magasins chaque jour.
+
+Le projet compile avec **GnuCOBOL 3**, tourne sur des données d'exemple et contient des tests de non-régression.
+
+## Le besoin métier simulé
+
+Chaque soir, les magasins envoient leurs commandes pour une livraison le lendemain. Le batch de nuit doit :
+
+1. **Contrôler** chaque ligne de commande et rejeter les lignes fausses avec un motif clair.
+2. **Réserver le stock** article par article : service complet, partiel, ou rupture.
+3. **Produire les lignes de préparation** pour l'entrepôt (le fichier qui partirait vers le WMS ou le trieur).
+4. **Éditer un compte rendu** pour l'exploitation : détail et total par magasin, taux de service, valeur à livrer.
+5. **Alerter sur le réapprovisionnement** : articles passés sous leur seuil, avec une quantité à commander.
+6. **Mettre à jour le stock** et l'**exporter en CSV** pour d'autres outils.
+
+## Structure
+
+```
+copy/ARTICLE.cpy     fiche article (60 car.)  : code, libellé, rayon, stock, seuil, prix
+copy/COMMANDE.cpy    ligne de commande (40 car.) : n°, magasin, date, article, quantité
+copy/PREPA.cpy       ligne de préparation (50 car.) vers l'entrepôt
+src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte rendu
+src/CSDEXPRT.cbl     étape 2 : export CSV du stock mis à jour
+data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
+run.sh               la chaîne batch (l'équivalent d'un JCL à deux étapes)
+tests/test.sh        tests de non-régression + sorties de référence (tests/attendu)
+docs/                page web de présentation (statique, à déposer sur un hébergeur)
+```
+
+## Lancer la démo
+
+```bash
+sudo apt install gnucobol     # ou : brew install gnucobol
+make build                    # compile les deux programmes dans bin/
+./run.sh                      # lance la chaîne sur les données d'exemple
+make test                     # rejoue la chaîne et compare aux sorties de référence
+```
+
+Les résultats sont dans `out/` : `RAPPORT.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`.
+
+`./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
+
+## Ce que montre le code
+
+| Technique COBOL | Où | Pourquoi |
+|---|---|---|
+| Copybooks (`COPY`) | `copy/*.cpy` | Un seul descriptif d'enregistrement partagé par tous les programmes |
+| `SORT ... USING ... OUTPUT PROCEDURE` | `0000-PRINCIPAL`, `3000-` | Trier les commandes par magasin puis les traiter au fil du tri |
+| Rupture de contrôle | `3000-` à `3800-` | Entête, détail et total par magasin, comme dans tout état batch |
+| Table en mémoire + `SEARCH ALL` | `2000-`, `3300-` | Recherche dichotomique d'un article. Le programme vérifie que le fichier est trié, sinon il s'arrête |
+| `EVALUATE TRUE` | `3300-`, `3400-` | Règles de gestion lisibles : un contrôle, un motif |
+| `FILE STATUS` + code retour | `9900-`, `9000-` | 0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne s'arrête au-delà de 4 |
+| Zones d'édition, `DECIMAL-POINT IS COMMA` | `L-DETAIL`, `L-STAT` | Montants au format français dans le compte rendu |
+| Noms logiques de fichiers | `SELECT ... ASSIGN` + `DD_xxx` | Les chemins sont donnés à l'exécution, comme des cartes DD en JCL |
+
+## Règles de gestion
+
+| Code | Contrôle |
+|---|---|
+| E01 | Magasin non renseigné |
+| E02 | Quantité non numérique |
+| E03 | Quantité nulle |
+| E04 | Date de livraison différente de la date traitée |
+| E05 | Article inconnu |
+
+Statuts de préparation : **C** complet, **P** partiel (on sert le stock restant), **R** rupture (rien servi).
+
+Quantité de réapprovisionnement proposée : `2 × seuil − stock restant`.
+
+## Limites assumées et pistes d'évolution
+
+C'est une démonstration, pas un logiciel de production. Les limites sont des sujets dont j'aimerais parler :
+
+- **Priorité entre magasins** : le stock est servi dans l'ordre du tri (magasin par magasin). En réalité, on répartirait une rupture au prorata des demandes, ou selon une priorité magasin. C'est une règle à définir avec le métier.
+- **Produits frais** : pas de gestion des lots ni des DLC (premier périmé, premier sorti). Ce serait la prochaine évolution.
+- **Fichiers séquentiels** : en production, le stock serait plutôt dans un fichier indexé ou une base de données.
+- **Modernisation progressive** : l'export CSV (`CSDEXPRT`) montre une première étape sans risque. Le batch COBOL reste maître et les données deviennent lisibles par un tableur, une base SQL ou une application web. Les étapes suivantes seraient une base relationnelle partagée, puis des écrans web au-dessus, en gardant les tests de non-régression pour vérifier que les résultats ne changent pas.
