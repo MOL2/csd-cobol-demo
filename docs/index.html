@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Démo COBOL : batch de préparation des livraisons magasins</title>
+<style>
+:root { --fond:#f6f5f1; --carte:#fff; --texte:#1f2328; --doux:#5b6169; --accent:#1f5f8b; --bord:#dedbd2; --code:#14181d; }
+* { box-sizing:border-box; }
+body { margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fond); color:var(--texte); }
+header { background:#12324a; color:#fff; padding:56px 24px 44px; }
+header .contenu, main { max-width:1040px; margin:0 auto; }
+header h1 { margin:0 0 10px; font-size:2rem; line-height:1.25; }
+header p { margin:0; color:#cfdce6; max-width:720px; }
+.badges { margin-top:20px; display:flex; flex-wrap:wrap; gap:8px; }
+.badges span { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); padding:3px 10px; border-radius:999px; font-size:.85rem; }
+main { padding:32px 24px 64px; }
+section { margin-bottom:44px; }
+h2 { font-size:1.35rem; margin:0 0 14px; }
+.grille { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+.carte { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:16px 18px; }
+.carte b { display:block; margin-bottom:4px; }
+.carte p { margin:0; color:var(--doux); font-size:.95rem; }
+.chiffres { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; }
+.chiffres div { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:14px 18px; }
+.chiffres strong { display:block; font-size:1.6rem; color:var(--accent); }
+.chiffres span { color:var(--doux); font-size:.9rem; }
+table { width:100%; border-collapse:collapse; background:var(--carte); border:1px solid var(--bord); border-radius:10px; overflow:hidden; font-size:.95rem; }
+th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--bord); vertical-align:top; }
+th { background:#eeece6; }
+.onglets { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:-1px; }
+.onglet { font:inherit; font-size:.88rem; border:1px solid var(--bord); border-bottom:none; background:#e9e7e0; padding:6px 12px; border-radius:8px 8px 0 0; cursor:pointer; }
+.onglet.actif { background:var(--code); color:#fff; border-color:var(--code); }
+.panneau { display:none; }
+.panneau.actif { display:block; }
+pre { margin:0; background:var(--code); color:#e6edf3; padding:18px; border-radius:0 10px 10px 10px; overflow:auto; max-height:640px; font:13px/1.5 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace; }
+pre .com { color:#8b949e; }
+pre .div { color:#79c0ff; font-weight:600; }
+pre .par { color:#ffa657; }
+ol li, ul li { margin-bottom:6px; }
+footer { text-align:center; color:var(--doux); font-size:.9rem; padding:24px; border-top:1px solid var(--bord); }
+code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:.9em; }
+</style>
+</head>
+<body>
+<header><div class="contenu">
+  <h1>Batch COBOL de préparation des livraisons magasins</h1>
+  <p>Un projet de démonstration pour une plateforme logistique de produits frais : contrôle des commandes des magasins, réservation du stock, lignes de préparation pour l'entrepôt, compte rendu d'exploitation et alertes de réapprovisionnement.</p>
+  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Export CSV</span></div>
+</div></header>
+<main>
+
+<section>
+  <h2>Le besoin métier</h2>
+  <div class="grille">
+    <div class="carte"><b>1. Contrôler</b><p>Chaque ligne de commande est vérifiée. Une ligne fausse est rejetée avec un code et un motif.</p></div>
+    <div class="carte"><b>2. Réserver le stock</b><p>Service complet, partiel ou rupture, article par article.</p></div>
+    <div class="carte"><b>3. Préparer</b><p>Les lignes de préparation partent vers l'entrepôt (WMS, trieur).</p></div>
+    <div class="carte"><b>4. Rendre compte</b><p>Détail et total par magasin, taux de service, valeur à livrer, articles à réapprovisionner.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Résultat sur les données d'exemple</h2>
+  <div class="chiffres">
+    <div><strong>19</strong><span>lignes de commande lues</span></div>
+    <div><strong>4</strong><span>lignes rejetées avec motif</span></div>
+    <div><strong>405</strong><span>colis à préparer</span></div>
+    <div><strong>96 %</strong><span>taux de service colis</span></div>
+    <div><strong>7</strong><span>alertes de réapprovisionnement</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Ce que montre le code</h2>
+  <table>
+    <tr><th>Technique</th><th>Pourquoi</th></tr>
+    <tr><td>Copybooks (<code class="inline">COPY</code>)</td><td>Un seul descriptif d'enregistrement partagé par tous les programmes.</td></tr>
+    <tr><td><code class="inline">SORT</code> avec procédure de sortie</td><td>Trier les commandes par magasin et les traiter au fil du tri.</td></tr>
+    <tr><td>Rupture de contrôle</td><td>Entête, détail et total par magasin, comme dans tout état batch.</td></tr>
+    <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
+    <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
+    <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
+    <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
+    <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Le code (721 lignes de COBOL)</h2>
+  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-3">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-4">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-5">run.sh</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+<span class="com">      * PROGRAMME  : CSDPREP                                           *</span>
+<span class="com">      * OBJET      : Traitement batch de nuit des commandes magasins   *</span>
+<span class="com">      *              d&#x27;une plateforme logistique de produits frais.    *</span>
+<span class="com">      *              - charge le fichier articles en memoire           *</span>
+<span class="com">      *              - trie les commandes par magasin / commande       *</span>
+<span class="com">      *              - controle chaque ligne (rejets motives)          *</span>
+<span class="com">      *              - reserve le stock (service complet / partiel /   *</span>
+<span class="com">      *                rupture) et produit les lignes de preparation   *</span>
+<span class="com">      *                pour l&#x27;entrepot                                 *</span>
+<span class="com">      *              - edite un compte rendu avec rupture par magasin  *</span>
+<span class="com">      *                et la liste des articles a reapprovisionner     *</span>
+<span class="com">      *              - reecrit le fichier articles mis a jour          *</span>
+<span class="com">      * AUTEUR     : Maulde Regnier                                    *</span>
+<span class="com">      * DATE       : decembre 2026                                     *</span>
+<span class="com">      * COMPILATION: cobc -x -I copy -o bin/csdprep src/CSDPREP.cbl    *</span>
+<span class="com">      * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * FICHIERS (noms logiques, surchargeables par variable           *</span>
+<span class="com">      * d&#x27;environnement DD_xxx, comme une carte DD en JCL) :           *</span>
+<span class="com">      *   ARTICLES  entree   fichier articles trie par code            *</span>
+<span class="com">      *   COMMANDES entree   lignes de commandes magasins              *</span>
+<span class="com">      *   ARTMAJ    sortie   fichier articles avec stock mis a jour    *</span>
+<span class="com">      *   PREPA     sortie   lignes de preparation (vers le WMS)       *</span>
+<span class="com">      *   REJETS    sortie   lignes rejetees + motif                   *</span>
+<span class="com">      *   RAPPORT   sortie   compte rendu d&#x27;exploitation               *</span>
+<span class="com">      *================================================================*</span>
+       <span class="div">IDENTIFICATION DIVISION</span>.
+       PROGRAM-ID. CSDPREP.
+
+       <span class="div">ENVIRONMENT DIVISION</span>.
+       <span class="div">CONFIGURATION SECTION</span>.
+       SPECIAL-NAMES.
+           DECIMAL-POINT IS COMMA.
+
+       <span class="div">INPUT-OUTPUT SECTION</span>.
+       FILE-CONTROL.
+           SELECT F-ARTICLES  ASSIGN TO &quot;ARTICLES&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-ARTICLES.
+           SELECT F-COMMANDES ASSIGN TO &quot;COMMANDES&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-COMMANDES.
+           SELECT F-ARTMAJ    ASSIGN TO &quot;ARTMAJ&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-ARTMAJ.
+           SELECT F-PREPA     ASSIGN TO &quot;PREPA&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-PREPA.
+           SELECT F-REJETS    ASSIGN TO &quot;REJETS&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-REJETS.
+           SELECT F-RAPPORT   ASSIGN TO &quot;RAPPORT&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-RAPPORT.
+           SELECT F-TRI       ASSIGN TO &quot;SORTWK&quot;.
+
+       <span class="div">DATA DIVISION</span>.
+       <span class="div">FILE SECTION</span>.
+       FD  F-ARTICLES.
+       01  E-ARTICLE.
+           COPY ARTICLE.
+
+       FD  F-COMMANDES.
+       01  E-COMMANDE              PIC X(40).
+
+       FD  F-ARTMAJ.
+       01  S-ARTICLE               PIC X(60).
+
+       FD  F-PREPA.
+       01  S-PREPA.
+           COPY PREPA.
+
+       FD  F-REJETS.
+       01  S-REJET.
+           05  REJ-COMMANDE        PIC X(40).
+           05  REJ-CODE            PIC X(03).
+           05  FILLER              PIC X(01).
+           05  REJ-LIBELLE         PIC X(36).
+
+       FD  F-RAPPORT.
+       01  S-LIGNE                 PIC X(80).
+
+       SD  F-TRI.
+       01  T-COMMANDE.
+           COPY COMMANDE.
+
+       <span class="div">WORKING-STORAGE SECTION</span>.
+<span class="com">      *--- Codes retour des fichiers ----------------------------------*</span>
+       01  FS-ARTICLES             PIC XX.
+       01  FS-COMMANDES            PIC XX.
+       01  FS-ARTMAJ               PIC XX.
+       01  FS-PREPA                PIC XX.
+       01  FS-REJETS               PIC XX.
+       01  FS-RAPPORT              PIC XX.
+       01  WS-FS-CONTROLE          PIC XX.
+       01  WS-NOM-FICHIER          PIC X(10).
+
+<span class="com">      *--- Indicateurs ------------------------------------------------*</span>
+       01  WS-FIN-ARTICLES         PIC X VALUE &quot;N&quot;.
+           88  FIN-ARTICLES              VALUE &quot;O&quot;.
+       01  WS-FIN-TRI              PIC X VALUE &quot;N&quot;.
+           88  FIN-TRI                   VALUE &quot;O&quot;.
+       01  WS-LIGNE-VALIDE         PIC X VALUE &quot;O&quot;.
+           88  LIGNE-VALIDE              VALUE &quot;O&quot;.
+           88  LIGNE-REJETEE             VALUE &quot;N&quot;.
+
+<span class="com">      *--- Date de traitement (variable CSD_DATE_TRAITEMENT ou date du</span>
+<span class="com">      *    jour + 1 : on prepare les livraisons du lendemain) ---------*</span>
+       01  WS-DATE-ENV             PIC X(08).
+       01  WS-DATE-TRAITEMENT      PIC X(08).
+       01  WS-DATE-NUM             PIC 9(08).
+       01  WS-DATE-EDITEE          PIC X(10).
+
+<span class="com">      *--- Table des articles en memoire (recherche dichotomique) -----*</span>
+       01  WS-NB-ARTICLES          PIC 9(04) VALUE ZERO.
+       01  WS-CODE-PRECEDENT       PIC X(06) VALUE LOW-VALUES.
+       01  WS-TABLE-ARTICLES.
+           05  WS-ARTICLE OCCURS 1 TO 2000 TIMES
+                          DEPENDING ON WS-NB-ARTICLES
+                          ASCENDING KEY IS TA-CODE
+                          INDEXED BY IX-ART.
+               10  TA-CODE         PIC X(06).
+               10  TA-LIBELLE      PIC X(30).
+               10  TA-RAYON        PIC X(03).
+               10  TA-STOCK        PIC 9(06).
+               10  TA-SEUIL        PIC 9(06).
+               10  TA-PRIX         PIC 9(04)V99.
+               10  TA-STOCK-INIT   PIC 9(06).
+               10  TA-QTE-DEMANDEE PIC 9(07).
+
+<span class="com">      *--- Zones de travail -------------------------------------------*</span>
+       01  WS-QTE                  PIC 9(05).
+       01  WS-QTE-SERVIE           PIC 9(05).
+       01  WS-MONTANT              PIC 9(07)V99.
+       01  WS-MAGASIN-COURANT      PIC X(05) VALUE SPACES.
+       01  WS-CODE-RETOUR          PIC 9(02) VALUE ZERO.
+
+<span class="com">      *--- Compteurs et cumuls ----------------------------------------*</span>
+       01  CPT-LUES                PIC 9(06) VALUE ZERO.
+       01  CPT-REJETS              PIC 9(06) VALUE ZERO.
+       01  CPT-COMPLETES           PIC 9(06) VALUE ZERO.
+       01  CPT-PARTIELLES          PIC 9(06) VALUE ZERO.
+       01  CPT-RUPTURES            PIC 9(06) VALUE ZERO.
+       01  CPT-ALERTES             PIC 9(06) VALUE ZERO.
+       01  MAG-LIGNES              PIC 9(06) VALUE ZERO.
+       01  MAG-COLIS               PIC 9(07) VALUE ZERO.
+       01  MAG-MONTANT             PIC 9(09)V99 VALUE ZERO.
+       01  TOT-COLIS-DEMANDES      PIC 9(07) VALUE ZERO.
+       01  TOT-COLIS               PIC 9(07) VALUE ZERO.
+       01  TOT-MONTANT             PIC 9(09)V99 VALUE ZERO.
+       01  WS-TAUX-SERVICE         PIC 9(03)V9.
+
+<span class="com">      *--- Lignes d&#x27;edition du compte rendu ---------------------------*</span>
+       01  L-TITRE.
+           05  FILLER              PIC X(36) VALUE
+               &quot;CSD - PREPARATION DES LIVRAISONS DU &quot;.
+           05  L-TITRE-DATE        PIC X(10).
+           05  FILLER              PIC X(34) VALUE
+               &quot;                 PROGRAMME CSDPREP&quot;.
+       01  L-TIRETS                PIC X(80) VALUE ALL &quot;-&quot;.
+       01  L-EGAL                  PIC X(80) VALUE ALL &quot;=&quot;.
+       01  L-ENTETE-MAG.
+           05  FILLER              PIC X(10) VALUE &quot;MAGASIN : &quot;.
+           05  L-EM-MAGASIN        PIC X(05).
+       01  L-ENTETE-COL.
+           05  FILLER              PIC X(40) VALUE
+               &quot;  COMMANDE ARTICLE LIBELLE              &quot;.
+           05  FILLER              PIC X(40) VALUE
+               &quot;     DEMANDE SERVIE ST   MONTANT HT&quot;.
+       01  L-DETAIL.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-NUMERO          PIC X(08).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-D-ARTICLE         PIC X(06).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-LIBELLE         PIC X(26).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-D-DEMANDE         PIC ZZ.ZZ9.
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-D-SERVI           PIC ZZ.ZZ9.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-STATUT          PIC X(01).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-MONTANT         PIC Z.ZZZ.ZZ9,99.
+       01  L-TOTAL-MAG.
+           05  FILLER              PIC X(12) VALUE &quot;  TOTAL MAG &quot;.
+           05  L-TM-MAGASIN        PIC X(05).
+           05  FILLER              PIC X(03) VALUE &quot; : &quot;.
+           05  L-TM-LIGNES         PIC ZZ9.
+           05  FILLER              PIC X(08) VALUE &quot; lignes &quot;.
+           05  L-TM-COLIS          PIC ZZZ.ZZ9.
+           05  FILLER              PIC X(07) VALUE &quot; colis &quot;.
+           05  FILLER              PIC X(11) VALUE SPACES.
+           05  L-TM-MONTANT        PIC ZZZ.ZZZ.ZZ9,99.
+           05  FILLER              PIC X(04) VALUE &quot; EUR&quot;.
+       01  L-STAT.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-ST-LIBELLE        PIC X(40).
+           05  L-ST-VALEUR         PIC ZZZ.ZZZ.ZZ9,99.
+       01  L-STAT-ENTIER.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-SE-LIBELLE        PIC X(40).
+           05  L-SE-VALEUR         PIC ZZZ.ZZZ.ZZ9.
+       01  L-ALERTE.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-AL-CODE           PIC X(06).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-AL-LIBELLE        PIC X(30).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-AL-RAYON          PIC X(03).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-AL-STOCK          PIC ZZZ.ZZ9.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-AL-SEUIL          PIC ZZZ.ZZ9.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-AL-A-COMMANDER    PIC ZZZ.ZZ9.
+
+       <span class="div">PROCEDURE DIVISION</span>.
+<span class="com">      *================================================================*</span>
+       <span class="par">0000-PRINCIPAL.</span>
+           PERFORM 1000-INITIALISATION
+           PERFORM 2000-CHARGER-ARTICLES
+           SORT F-TRI
+                ON ASCENDING KEY CMD-MAGASIN
+                   ASCENDING KEY CMD-NUMERO
+                   ASCENDING KEY CMD-ARTICLE
+                USING F-COMMANDES
+                OUTPUT PROCEDURE IS 3000-TRAITER-COMMANDES
+           PERFORM 8000-EDITER-SYNTHESE
+           PERFORM 8500-REECRIRE-ARTICLES
+           PERFORM 9000-FIN
+           .
+
+<span class="com">      *================================================================*</span>
+       <span class="par">1000-INITIALISATION.</span>
+           ACCEPT WS-DATE-ENV FROM ENVIRONMENT &quot;CSD_DATE_TRAITEMENT&quot;
+           IF WS-DATE-ENV IS NUMERIC
+              MOVE WS-DATE-ENV TO WS-DATE-TRAITEMENT
+           ELSE
+<span class="com">      *       livraisons du lendemain : date du jour + 1</span>
+              ACCEPT WS-DATE-NUM FROM DATE YYYYMMDD
+              COMPUTE WS-DATE-NUM = FUNCTION DATE-OF-INTEGER
+                      (FUNCTION INTEGER-OF-DATE (WS-DATE-NUM) + 1)
+              MOVE WS-DATE-NUM TO WS-DATE-TRAITEMENT
+           END-IF
+           STRING WS-DATE-TRAITEMENT(7:2) &quot;/&quot;
+                  WS-DATE-TRAITEMENT(5:2) &quot;/&quot;
+                  WS-DATE-TRAITEMENT(1:4)
+                  DELIMITED BY SIZE INTO WS-DATE-EDITEE
+           MOVE WS-DATE-EDITEE TO L-TITRE-DATE
+
+           OPEN OUTPUT F-PREPA
+           MOVE FS-PREPA   TO WS-FS-CONTROLE
+           MOVE &quot;PREPA&quot;    TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+           OPEN OUTPUT F-REJETS
+           MOVE FS-REJETS  TO WS-FS-CONTROLE
+           MOVE &quot;REJETS&quot;   TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+           OPEN OUTPUT F-RAPPORT
+           MOVE FS-RAPPORT TO WS-FS-CONTROLE
+           MOVE &quot;RAPPORT&quot;  TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+
+           WRITE S-LIGNE FROM L-EGAL
+           WRITE S-LIGNE FROM L-TITRE
+           WRITE S-LIGNE FROM L-EGAL
+           .
+
+<span class="com">      *================================================================*</span>
+<span class="com">      * Chargement du fichier articles dans une table triee.           *</span>
+<span class="com">      * Le fichier doit etre trie par code : on le verifie, car la     *</span>
+<span class="com">      * recherche dichotomique (SEARCH ALL) en depend.                 *</span>
+<span class="com">      *================================================================*</span>
+       <span class="par">2000-CHARGER-ARTICLES.</span>
+           OPEN INPUT F-ARTICLES
+           MOVE FS-ARTICLES TO WS-FS-CONTROLE
+           MOVE &quot;ARTICLES&quot;  TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+           PERFORM UNTIL FIN-ARTICLES
+              READ F-ARTICLES
+                 AT END
+                    SET FIN-ARTICLES TO TRUE
+                 NOT AT END
+                    PERFORM 2100-STOCKER-ARTICLE
+              END-READ
+           END-PERFORM
+           CLOSE F-ARTICLES
+           DISPLAY &quot;CSDPREP - articles charges : &quot; WS-NB-ARTICLES
+           .
+
+       <span class="par">2100-STOCKER-ARTICLE.</span>
+           IF ART-CODE NOT &gt; WS-CODE-PRECEDENT
+              DISPLAY &quot;CSDPREP - ERREUR fichier articles non trie &quot;
+                      &quot;ou en double, code &quot; ART-CODE
+              CLOSE F-ARTICLES
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           IF WS-NB-ARTICLES = 2000
+              DISPLAY &quot;CSDPREP - ERREUR table articles pleine&quot;
+              CLOSE F-ARTICLES
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           MOVE ART-CODE TO WS-CODE-PRECEDENT
+           ADD 1 TO WS-NB-ARTICLES
+           MOVE ART-CODE    TO TA-CODE      (WS-NB-ARTICLES)
+           MOVE ART-LIBELLE TO TA-LIBELLE   (WS-NB-ARTICLES)
+           MOVE ART-RAYON   TO TA-RAYON     (WS-NB-ARTICLES)
+           MOVE ART-STOCK   TO TA-STOCK     (WS-NB-ARTICLES)
+                               TA-STOCK-INIT (WS-NB-ARTICLES)
+           MOVE ART-SEUIL   TO TA-SEUIL     (WS-NB-ARTICLES)
+           MOVE ART-PRIX    TO TA-PRIX      (WS-NB-ARTICLES)
+           MOVE ZERO        TO TA-QTE-DEMANDEE (WS-NB-ARTICLES)
+           .
+
+<span class="com">      *================================================================*</span>
+<span class="com">      * Procedure de sortie du tri : lecture des commandes triees,     *</span>
+<span class="com">      * avec rupture de controle sur le magasin.                       *</span>
+<span class="com">      *================================================================*</span>
+       <span class="par">3000-TRAITER-COMMANDES.</span>
+           PERFORM 3900-LIRE-TRI
+           PERFORM UNTIL FIN-TRI
+              MOVE CMD-MAGASIN TO WS-MAGASIN-COURANT
+              PERFORM 3100-DEBUT-MAGASIN
+              PERFORM UNTIL FIN-TRI
+                         OR CMD-MAGASIN NOT = WS-MAGASIN-COURANT
+                 PERFORM 3200-TRAITER-LIGNE
+                 PERFORM 3900-LIRE-TRI
+              END-PERFORM
+              PERFORM 3800-FIN-MAGASIN
+           END-PERFORM
+           .
+
+       <span class="par">3100-DEBUT-MAGASIN.</span>
+           MOVE ZERO TO MAG-LIGNES MAG-COLIS MAG-MONTANT
+           MOVE WS-MAGASIN-COURANT TO L-EM-MAGASIN
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-ENTETE-MAG
+           WRITE S-LIGNE FROM L-ENTETE-COL
+           WRITE S-LIGNE FROM L-TIRETS
+           .
+
+       <span class="par">3200-TRAITER-LIGNE.</span>
+           ADD 1 TO CPT-LUES
+           SET LIGNE-VALIDE TO TRUE
+           PERFORM 3300-CONTROLER-LIGNE
+           IF LIGNE-VALIDE
+              PERFORM 3400-RESERVER-STOCK
+           END-IF
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Controles : le premier controle en erreur donne le motif.      *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">3300-CONTROLER-LIGNE.</span>
+           MOVE SPACES TO S-REJET
+           EVALUATE TRUE
+              WHEN CMD-MAGASIN = SPACES
+                 MOVE &quot;E01&quot; TO REJ-CODE
+                 MOVE &quot;Magasin non renseigne&quot; TO REJ-LIBELLE
+                 SET LIGNE-REJETEE TO TRUE
+              WHEN CMD-QTE IS NOT NUMERIC
+                 MOVE &quot;E02&quot; TO REJ-CODE
+                 MOVE &quot;Quantite non numerique&quot; TO REJ-LIBELLE
+                 SET LIGNE-REJETEE TO TRUE
+              WHEN CMD-QTE = ZERO
+                 MOVE &quot;E03&quot; TO REJ-CODE
+                 MOVE &quot;Quantite nulle&quot; TO REJ-LIBELLE
+                 SET LIGNE-REJETEE TO TRUE
+              WHEN CMD-DATE NOT = WS-DATE-TRAITEMENT
+                 MOVE &quot;E04&quot; TO REJ-CODE
+                 MOVE &quot;Date de livraison hors traitement&quot;
+                      TO REJ-LIBELLE
+                 SET LIGNE-REJETEE TO TRUE
+              WHEN OTHER
+                 SEARCH ALL WS-ARTICLE
+                    AT END
+                       MOVE &quot;E05&quot; TO REJ-CODE
+                       MOVE &quot;Article inconnu&quot; TO REJ-LIBELLE
+                       SET LIGNE-REJETEE TO TRUE
+                    WHEN TA-CODE (IX-ART) = CMD-ARTICLE
+                       CONTINUE
+                 END-SEARCH
+           END-EVALUATE
+           IF LIGNE-REJETEE
+              MOVE T-COMMANDE TO REJ-COMMANDE
+              WRITE S-REJET
+              ADD 1 TO CPT-REJETS
+           END-IF
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Reservation du stock : on sert ce qui est disponible.          *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">3400-RESERVER-STOCK.</span>
+           MOVE SPACES  TO S-PREPA
+           MOVE CMD-QTE TO WS-QTE
+           ADD WS-QTE TO TA-QTE-DEMANDEE (IX-ART)
+                         TOT-COLIS-DEMANDES
+           EVALUATE TRUE
+              WHEN TA-STOCK (IX-ART) &gt;= WS-QTE
+                 MOVE WS-QTE TO WS-QTE-SERVIE
+                 MOVE &quot;C&quot;    TO PRP-STATUT
+                 ADD 1 TO CPT-COMPLETES
+              WHEN TA-STOCK (IX-ART) &gt; ZERO
+                 MOVE TA-STOCK (IX-ART) TO WS-QTE-SERVIE
+                 MOVE &quot;P&quot;    TO PRP-STATUT
+                 ADD 1 TO CPT-PARTIELLES
+              WHEN OTHER
+                 MOVE ZERO   TO WS-QTE-SERVIE
+                 MOVE &quot;R&quot;    TO PRP-STATUT
+                 ADD 1 TO CPT-RUPTURES
+           END-EVALUATE
+           SUBTRACT WS-QTE-SERVIE FROM TA-STOCK (IX-ART)
+           COMPUTE WS-MONTANT ROUNDED =
+                   WS-QTE-SERVIE * TA-PRIX (IX-ART)
+
+           MOVE CMD-MAGASIN       TO PRP-MAGASIN
+           MOVE CMD-NUMERO        TO PRP-NUMERO
+           MOVE CMD-ARTICLE       TO PRP-ARTICLE
+           MOVE TA-RAYON (IX-ART) TO PRP-RAYON
+           MOVE WS-QTE            TO PRP-QTE-DEMANDEE
+           MOVE WS-QTE-SERVIE     TO PRP-QTE-SERVIE
+           MOVE WS-MONTANT        TO PRP-MONTANT
+           WRITE S-PREPA
+
+           MOVE CMD-NUMERO           TO L-D-NUMERO
+           MOVE CMD-ARTICLE          TO L-D-ARTICLE
+           MOVE TA-LIBELLE (IX-ART)  TO L-D-LIBELLE
+           MOVE WS-QTE               TO L-D-DEMANDE
+           MOVE WS-QTE-SERVIE        TO L-D-SERVI
+           MOVE PRP-STATUT           TO L-D-STATUT
+           MOVE WS-MONTANT           TO L-D-MONTANT
+           WRITE S-LIGNE FROM L-DETAIL
+
+           ADD 1             TO MAG-LIGNES
+           ADD WS-QTE-SERVIE TO MAG-COLIS  TOT-COLIS
+           ADD WS-MONTANT    TO MAG-MONTANT TOT-MONTANT
+           .
+
+       <span class="par">3800-FIN-MAGASIN.</span>
+           MOVE WS-MAGASIN-COURANT TO L-TM-MAGASIN
+           MOVE MAG-LIGNES         TO L-TM-LIGNES
+           MOVE MAG-COLIS          TO L-TM-COLIS
+           MOVE MAG-MONTANT        TO L-TM-MONTANT
+           WRITE S-LIGNE FROM L-TIRETS
+           WRITE S-LIGNE FROM L-TOTAL-MAG
+           .
+
+       <span class="par">3900-LIRE-TRI.</span>
+           RETURN F-TRI
+              AT END SET FIN-TRI TO TRUE
+           END-RETURN
+           .
+
+<span class="com">      *================================================================*</span>
+<span class="com">      * Synthese de fin de traitement et alertes de reappro.           *</span>
+<span class="com">      *================================================================*</span>
+       <span class="par">8000-EDITER-SYNTHESE.</span>
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-EGAL
+           MOVE &quot;SYNTHESE&quot; TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-EGAL
+           MOVE &quot;Lignes de commande lues&quot;   TO L-SE-LIBELLE
+           MOVE CPT-LUES                     TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           MOVE &quot;  dont servies completes&quot;  TO L-SE-LIBELLE
+           MOVE CPT-COMPLETES                TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           MOVE &quot;  dont servies partielles&quot; TO L-SE-LIBELLE
+           MOVE CPT-PARTIELLES               TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           MOVE &quot;  dont en rupture&quot;         TO L-SE-LIBELLE
+           MOVE CPT-RUPTURES                 TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           MOVE &quot;  dont rejetees&quot;           TO L-SE-LIBELLE
+           MOVE CPT-REJETS                   TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           MOVE &quot;Colis demandes (lignes valides)&quot; TO L-SE-LIBELLE
+           MOVE TOT-COLIS-DEMANDES           TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           MOVE &quot;Colis a preparer&quot;          TO L-SE-LIBELLE
+           MOVE TOT-COLIS                    TO L-SE-VALEUR
+           WRITE S-LIGNE FROM L-STAT-ENTIER
+           IF TOT-COLIS-DEMANDES &gt; ZERO
+              COMPUTE WS-TAUX-SERVICE ROUNDED =
+                      TOT-COLIS * 100 / TOT-COLIS-DEMANDES
+           ELSE
+              MOVE ZERO TO WS-TAUX-SERVICE
+           END-IF
+           MOVE &quot;Taux de service colis (%)&quot; TO L-ST-LIBELLE
+           MOVE WS-TAUX-SERVICE              TO L-ST-VALEUR
+           WRITE S-LIGNE FROM L-STAT
+           MOVE &quot;Valeur HT a livrer (EUR)&quot;  TO L-ST-LIBELLE
+           MOVE TOT-MONTANT                  TO L-ST-VALEUR
+           WRITE S-LIGNE FROM L-STAT
+
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           MOVE &quot;ARTICLES A REAPPROVISIONNER (stock &lt; seuil)&quot;
+                TO S-LIGNE
+           WRITE S-LIGNE
+           STRING &quot;  CODE   LIBELLE                        RAY&quot;
+                  &quot;    STOCK    SEUIL  A CDER&quot;
+                  DELIMITED BY SIZE INTO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-TIRETS
+           PERFORM VARYING IX-ART FROM 1 BY 1
+                   UNTIL IX-ART &gt; WS-NB-ARTICLES
+              IF TA-STOCK (IX-ART) &lt; TA-SEUIL (IX-ART)
+                 ADD 1 TO CPT-ALERTES
+                 MOVE TA-CODE    (IX-ART) TO L-AL-CODE
+                 MOVE TA-LIBELLE (IX-ART) TO L-AL-LIBELLE
+                 MOVE TA-RAYON   (IX-ART) TO L-AL-RAYON
+                 MOVE TA-STOCK   (IX-ART) TO L-AL-STOCK
+                 MOVE TA-SEUIL   (IX-ART) TO L-AL-SEUIL
+<span class="com">      *          quantite proposee : 2 x seuil - stock restant</span>
+                 COMPUTE L-AL-A-COMMANDER =
+                         2 * TA-SEUIL (IX-ART) - TA-STOCK (IX-ART)
+                 WRITE S-LIGNE FROM L-ALERTE
+              END-IF
+           END-PERFORM
+           IF CPT-ALERTES = ZERO
+              MOVE &quot;  Aucun article sous le seuil&quot; TO S-LIGNE
+              WRITE S-LIGNE
+           END-IF
+           WRITE S-LIGNE FROM L-EGAL
+           .
+
+       <span class="par">8500-REECRIRE-ARTICLES.</span>
+           OPEN OUTPUT F-ARTMAJ
+           MOVE FS-ARTMAJ TO WS-FS-CONTROLE
+           MOVE &quot;ARTMAJ&quot;  TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+           PERFORM VARYING IX-ART FROM 1 BY 1
+                   UNTIL IX-ART &gt; WS-NB-ARTICLES
+              MOVE SPACES                TO E-ARTICLE
+              MOVE TA-CODE    (IX-ART)   TO ART-CODE
+              MOVE TA-LIBELLE (IX-ART)   TO ART-LIBELLE
+              MOVE TA-RAYON   (IX-ART)   TO ART-RAYON
+              MOVE TA-STOCK   (IX-ART)   TO ART-STOCK
+              MOVE TA-SEUIL   (IX-ART)   TO ART-SEUIL
+              MOVE TA-PRIX    (IX-ART)   TO ART-PRIX
+              WRITE S-ARTICLE FROM E-ARTICLE
+           END-PERFORM
+           CLOSE F-ARTMAJ
+           .
+
+<span class="com">      *================================================================*</span>
+       <span class="par">9000-FIN.</span>
+           CLOSE F-PREPA F-REJETS F-RAPPORT
+           IF WS-CODE-RETOUR = ZERO AND CPT-REJETS &gt; ZERO
+              MOVE 4 TO WS-CODE-RETOUR
+           END-IF
+           DISPLAY &quot;CSDPREP - lignes lues      : &quot; CPT-LUES
+           DISPLAY &quot;CSDPREP - lignes rejetees  : &quot; CPT-REJETS
+           DISPLAY &quot;CSDPREP - alertes reappro  : &quot; CPT-ALERTES
+           DISPLAY &quot;CSDPREP - code retour      : &quot; WS-CODE-RETOUR
+           MOVE WS-CODE-RETOUR TO RETURN-CODE
+           STOP RUN
+           .
+
+       <span class="par">9900-CONTROLER-OUVERTURE.</span>
+           IF WS-FS-CONTROLE NOT = &quot;00&quot;
+              DISPLAY &quot;CSDPREP - ERREUR ouverture &quot; WS-NOM-FICHIER
+                      &quot; file status &quot; WS-FS-CONTROLE
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           .</code></pre></div><div class="panneau" id="code-1" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+<span class="com">      * PROGRAMME  : CSDEXPRT                                          *</span>
+<span class="com">      * OBJET      : Export du fichier articles (format fixe COBOL)    *</span>
+<span class="com">      *              en CSV (separateur ;) pour l&#x27;ouvrir a d&#x27;autres    *</span>
+<span class="com">      *              outils : tableur, base SQL, application web.      *</span>
+<span class="com">      *              Premiere brique d&#x27;une modernisation progressive : *</span>
+<span class="com">      *              le batch COBOL reste maitre, les donnees sont     *</span>
+<span class="com">      *              exposees sans toucher au programme existant.      *</span>
+<span class="com">      * AUTEUR     : Maulde Regnier                                    *</span>
+<span class="com">      * COMPILATION: cobc -x -I copy -o bin/csdexprt src/CSDEXPRT.cbl  *</span>
+<span class="com">      * FICHIERS   : ARTMAJ (entree), STOCKCSV (sortie)                *</span>
+<span class="com">      *================================================================*</span>
+       <span class="div">IDENTIFICATION DIVISION</span>.
+       PROGRAM-ID. CSDEXPRT.
+
+       <span class="div">ENVIRONMENT DIVISION</span>.
+       <span class="div">INPUT-OUTPUT SECTION</span>.
+       FILE-CONTROL.
+           SELECT F-ARTICLES ASSIGN TO &quot;ARTMAJ&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-ARTICLES.
+           SELECT F-CSV      ASSIGN TO &quot;STOCKCSV&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-CSV.
+
+       <span class="div">DATA DIVISION</span>.
+       <span class="div">FILE SECTION</span>.
+       FD  F-ARTICLES.
+       01  E-ARTICLE.
+           COPY ARTICLE.
+       FD  F-CSV.
+       01  S-CSV                   PIC X(120).
+
+       <span class="div">WORKING-STORAGE SECTION</span>.
+       01  FS-ARTICLES             PIC XX.
+       01  FS-CSV                  PIC XX.
+       01  WS-FIN                  PIC X VALUE &quot;N&quot;.
+           88  FIN-FICHIER               VALUE &quot;O&quot;.
+       01  WS-NB                   PIC 9(06) VALUE ZERO.
+       01  WS-PRIX-ED              PIC Z(3)9.99.
+       01  WS-STOCK-ED             PIC Z(5)9.
+       01  WS-SEUIL-ED             PIC Z(5)9.
+       01  WS-ALERTE               PIC X(03).
+       01  WS-PTR                  PIC 9(03).
+
+       <span class="div">PROCEDURE DIVISION</span>.
+       <span class="par">0000-PRINCIPAL.</span>
+           OPEN INPUT F-ARTICLES
+           IF FS-ARTICLES NOT = &quot;00&quot;
+              DISPLAY &quot;CSDEXPRT - ERREUR ouverture ARTMAJ &quot; FS-ARTICLES
+              MOVE 16 TO RETURN-CODE
+              STOP RUN
+           END-IF
+           OPEN OUTPUT F-CSV
+           IF FS-CSV NOT = &quot;00&quot;
+              DISPLAY &quot;CSDEXPRT - ERREUR ouverture STOCKCSV &quot; FS-CSV
+              MOVE 16 TO RETURN-CODE
+              STOP RUN
+           END-IF
+           MOVE &quot;code;libelle;rayon;stock;seuil;prix_ht;alerte&quot;
+                TO S-CSV
+           WRITE S-CSV
+           PERFORM UNTIL FIN-FICHIER
+              READ F-ARTICLES
+                 AT END SET FIN-FICHIER TO TRUE
+                 NOT AT END PERFORM 1000-ECRIRE-LIGNE
+              END-READ
+           END-PERFORM
+           CLOSE F-ARTICLES F-CSV
+           DISPLAY &quot;CSDEXPRT - articles exportes : &quot; WS-NB
+           MOVE ZERO TO RETURN-CODE
+           STOP RUN
+           .
+
+       <span class="par">1000-ECRIRE-LIGNE.</span>
+           ADD 1 TO WS-NB
+           MOVE ART-PRIX  TO WS-PRIX-ED
+           MOVE ART-STOCK TO WS-STOCK-ED
+           MOVE ART-SEUIL TO WS-SEUIL-ED
+           IF ART-STOCK &lt; ART-SEUIL
+              MOVE &quot;oui&quot; TO WS-ALERTE
+           ELSE
+              MOVE &quot;non&quot; TO WS-ALERTE
+           END-IF
+           MOVE SPACES TO S-CSV
+           MOVE 1 TO WS-PTR
+           STRING ART-CODE                              DELIMITED SIZE
+                  &quot;;&quot;                                   DELIMITED SIZE
+                  FUNCTION TRIM(ART-LIBELLE)            DELIMITED SIZE
+                  &quot;;&quot;                                   DELIMITED SIZE
+                  ART-RAYON                             DELIMITED SIZE
+                  &quot;;&quot;                                   DELIMITED SIZE
+                  FUNCTION TRIM(WS-STOCK-ED)            DELIMITED SIZE
+                  &quot;;&quot;                                   DELIMITED SIZE
+                  FUNCTION TRIM(WS-SEUIL-ED)            DELIMITED SIZE
+                  &quot;;&quot;                                   DELIMITED SIZE
+                  FUNCTION TRIM(WS-PRIX-ED)             DELIMITED SIZE
+                  &quot;;&quot;                                   DELIMITED SIZE
+                  WS-ALERTE                             DELIMITED SIZE
+                  INTO S-CSV WITH POINTER WS-PTR
+           END-STRING
+           WRITE S-CSV
+           .</code></pre></div><div class="panneau" id="code-2" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * ARTICLE.cpy - Fiche article (stock plateforme produits frais)  *</span>
+<span class="com">      * Longueur : 60 caracteres, format fixe                          *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+           05  ART-CODE            PIC X(06).
+           05  ART-LIBELLE         PIC X(30).
+           05  ART-RAYON           PIC X(03).
+<span class="com">      *        FRU = fruits/legumes  LAI = cremerie  BOU = boucherie</span>
+<span class="com">      *        CHA = charcuterie     TRA = traiteur</span>
+           05  ART-STOCK           PIC 9(06).
+<span class="com">      *        stock disponible en colis</span>
+           05  ART-SEUIL           PIC 9(06).
+<span class="com">      *        seuil de reapprovisionnement en colis</span>
+           05  ART-PRIX            PIC 9(04)V99.
+<span class="com">      *        prix de cession HT d&#x27;un colis</span>
+           05  FILLER              PIC X(03).</code></pre></div><div class="panneau" id="code-3" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * COMMANDE.cpy - Ligne de commande magasin                       *</span>
+<span class="com">      * Longueur : 40 caracteres, format fixe                          *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+           05  CMD-NUMERO          PIC X(08).
+           05  CMD-MAGASIN         PIC X(05).
+           05  CMD-DATE            PIC X(08).
+<span class="com">      *        date de livraison demandee AAAAMMJJ</span>
+           05  CMD-ARTICLE         PIC X(06).
+           05  CMD-QTE             PIC X(05).
+<span class="com">      *        quantite en colis (controlee numerique a la lecture)</span>
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-4" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * PREPA.cpy - Ligne de preparation envoyee a l&#x27;entrepot          *</span>
+<span class="com">      * (interface vers le WMS / trieur). Longueur : 50 caracteres     *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+           05  PRP-MAGASIN         PIC X(05).
+           05  PRP-NUMERO          PIC X(08).
+           05  PRP-ARTICLE         PIC X(06).
+           05  PRP-RAYON           PIC X(03).
+           05  PRP-QTE-DEMANDEE    PIC 9(05).
+           05  PRP-QTE-SERVIE      PIC 9(05).
+           05  PRP-STATUT          PIC X(01).
+<span class="com">      *        C = complet   P = partiel   R = rupture (rien servi)</span>
+           05  PRP-MONTANT         PIC 9(07)V99.
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-5" data-groupe="code"><pre><code>#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# run.sh - Chaine batch de nuit CSD (equivalent d&#x27;un JCL a deux etapes)
+#   ETAPE 1 : CSDPREP   controle des commandes, reservation du stock,
+#                       lignes de preparation, compte rendu
+#   ETAPE 2 : CSDEXPRT  export CSV du stock mis a jour
+# Usage : ./run.sh [AAAAMMJJ]   (date de livraison traitee, defaut 20261206)
+# ---------------------------------------------------------------------------
+set -u
+cd &quot;$(dirname &quot;$0&quot;)&quot;
+
+export CSD_DATE_TRAITEMENT=&quot;${1:-20261206}&quot;
+mkdir -p out
+
+# Affectation des fichiers logiques (le role des cartes DD dans un JCL)
+export DD_ARTICLES=data/ARTICLES.DAT
+export DD_COMMANDES=data/COMMANDES.DAT
+export DD_ARTMAJ=out/ARTICLES-MAJ.DAT
+export DD_PREPA=out/PREPA.DAT
+export DD_REJETS=out/REJETS.DAT
+export DD_RAPPORT=out/RAPPORT.TXT
+export DD_STOCKCSV=out/STOCK.csv
+
+[ -x bin/csdprep ] &amp;&amp; [ -x bin/csdexprt ] || make -s build
+
+echo &quot;=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT) ===&quot;
+./bin/csdprep
+rc=$?
+echo &quot;=== ETAPE 1 terminee, code retour $rc ===&quot;
+# RC 0 = OK, 4 = OK avec rejets (avertissement), au-dela = arret de la chaine
+if [ &quot;$rc&quot; -gt 4 ]; then
+  echo &quot;Chaine arretee : CSDPREP en erreur&quot; &gt;&amp;2
+  exit &quot;$rc&quot;
+fi
+
+echo &quot;=== ETAPE 2 : CSDEXPRT ===&quot;
+./bin/csdexprt || { echo &quot;Chaine arretee : CSDEXPRT en erreur&quot; &gt;&amp;2; exit 16; }
+
+echo &quot;=== Chaine terminee. Resultats dans out/ ===&quot;
+exit &quot;$rc&quot;</code></pre></div>
+</section>
+
+<section>
+  <h2>Les sorties d'exécution</h2>
+  <div class="onglets"><button class="onglet actif" data-groupe="sortie" data-cible="sortie-0">RAPPORT.TXT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-1">REJETS.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-2">PREPA.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-3">STOCK.csv</button><button class="onglet" data-groupe="sortie" data-cible="sortie-4">COMMANDES.DAT (entree)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-5">ARTICLES.DAT (entree)</button></div><div class="panneau actif" id="sortie-0" data-groupe="sortie"><pre><code>================================================================================
+CSD - PREPARATION DES LIVRAISONS DU 06/12/2026                 PROGRAMME CSDPREP
+================================================================================
+
+MAGASIN : MAG01
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000101 100101  Pommes Savoie IGP 6kg          20     20  C        290,00
+  C0000101 200110  Reblochon Savoie AOP x6        10     10  C        432,00
+  C0000101 300050  Diots de Savoie 6x400g          8      8  C        246,00
+  C0000104 200220  Tomme Savoie IGP 1,5kg x4      15     15  C        774,00
+  C0000104 300120  Jambon cru Savoie 1kg x2        3      3  C        140,70
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG01 :   5 lignes      56 colis                  1.882,70 EUR
+
+MAGASIN : MAG02
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000102 100205  Salade batavia x12             20     20  C        196,00
+  C0000102 200220  Tomme Savoie IGP 1,5kg x4      15     10  P        516,00
+  C0000102 500030  Tartiflette 2kg x2             12     12  C        268,80
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG02 :   3 lignes      42 colis                    980,80 EUR
+
+MAGASIN : MAG03
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000103 100101  Pommes Savoie IGP 6kg          60     60  C        870,00
+  C0000103 200315  Yaourt nature 4x125g x12      150    150  C      1.335,00
+  C0000103 300050  Diots de Savoie 6x400g         10      7  P        215,25
+  C0000103 400010  Boeuf hache 5% 10x250g         40     40  C      1.100,00
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG03 :   4 lignes     257 colis                  3.520,25 EUR
+
+MAGASIN : MAG04
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000105 100205  Salade batavia x12             15     10  P         98,00
+  C0000105 200110  Reblochon Savoie AOP x6        40     40  C      1.728,00
+  C0000105 300050  Diots de Savoie 6x400g          4      0  R          0,00
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG04 :   3 lignes      50 colis                  1.826,00 EUR
+
+================================================================================
+SYNTHESE
+================================================================================
+  Lignes de commande lues                          19
+    dont servies completes                         11
+    dont servies partielles                         3
+    dont en rupture                                 1
+    dont rejetees                                   4
+  Colis demandes (lignes valides)                 422
+  Colis a preparer                                405
+  Taux de service colis (%)                        96,00
+  Valeur HT a livrer (EUR)                      8.209,75
+
+ARTICLES A REAPPROVISIONNER (stock &lt; seuil)
+  CODE   LIBELLE                        RAY    STOCK    SEUIL  A CDER
+--------------------------------------------------------------------------------
+  100205 Salade batavia x12             FRU        0       50      100
+  200110 Reblochon Savoie AOP x6        LAI       10       20       30
+  200220 Tomme Savoie IGP 1,5kg x4      LAI        0       30       60
+  200315 Yaourt nature 4x125g x12       LAI       50       80      110
+  300050 Diots de Savoie 6x400g         CHA        0       10       20
+  400010 Boeuf hache 5% 10x250g         BOU        0       25       50
+  500030 Tartiflette 2kg x2             TRA        6       10       14
+================================================================================</code></pre></div><div class="panneau" id="sortie-1" data-groupe="sortie"><pre><code>C0000102MAG022026120699999900005        E05 Article inconnu
+C0000106MAG022026120510010100005        E04 Date de livraison hors traitement
+C0000107MAG032026120650003000000        E03 Quantite nulle
+C0000105MAG042026120630012000A10        E02 Quantite non numerique</code></pre></div><div class="panneau" id="sortie-2" data-groupe="sortie"><pre><code>MAG01C0000101100101FRU0002000020C000029000
+MAG01C0000101200110LAI0001000010C000043200
+MAG01C0000101300050CHA0000800008C000024600
+MAG01C0000104200220LAI0001500015C000077400
+MAG01C0000104300120CHA0000300003C000014070
+MAG02C0000102100205FRU0002000020C000019600
+MAG02C0000102200220LAI0001500010P000051600
+MAG02C0000102500030TRA0001200012C000026880
+MAG03C0000103100101FRU0006000060C000087000
+MAG03C0000103200315LAI0015000150C000133500
+MAG03C0000103300050CHA0001000007P000021525
+MAG03C0000103400010BOU0004000040C000110000
+MAG04C0000105100205FRU0001500010P000009800
+MAG04C0000105200110LAI0004000040C000172800
+MAG04C0000105300050CHA0000400000R000000000</code></pre></div><div class="panneau" id="sortie-3" data-groupe="sortie"><pre><code>code;libelle;rayon;stock;seuil;prix_ht;alerte
+100101;Pommes Savoie IGP 6kg;FRU;40;40;14.50;non
+100205;Salade batavia x12;FRU;0;50;9.80;oui
+200110;Reblochon Savoie AOP x6;LAI;10;20;43.20;oui
+200220;Tomme Savoie IGP 1,5kg x4;LAI;0;30;51.60;oui
+200315;Yaourt nature 4x125g x12;LAI;50;80;8.90;oui
+300050;Diots de Savoie 6x400g;CHA;0;10;30.75;oui
+300120;Jambon cru Savoie 1kg x2;CHA;7;5;46.90;non
+400010;Boeuf hache 5% 10x250g;BOU;0;25;27.50;oui
+500030;Tartiflette 2kg x2;TRA;6;10;22.40;oui</code></pre></div><div class="panneau" id="sortie-4" data-groupe="sortie"><pre><code>C0000101MAG012026120610010100020        
+C0000101MAG012026120620011000010        
+C0000101MAG012026120630005000008        
+C0000102MAG022026120610020500020        
+C0000102MAG022026120620022000015        
+C0000102MAG022026120650003000012        
+C0000102MAG022026120699999900005        
+C0000103MAG032026120610010100060        
+C0000103MAG032026120620031500150        
+C0000103MAG032026120630005000010        
+C0000103MAG032026120640001000040        
+C0000104MAG012026120620022000015        
+C0000104MAG012026120630012000003        
+C0000105MAG042026120610020500015        
+C0000105MAG042026120620011000040        
+C0000105MAG042026120630005000004        
+C0000105MAG042026120630012000A10        
+C0000106MAG022026120510010100005        
+C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" id="sortie-5" data-groupe="sortie"><pre><code>100101Pommes Savoie IGP 6kg         FRU000120000040001450   
+100205Salade batavia x12            FRU000030000050000980   
+200110Reblochon Savoie AOP x6       LAI000060000020004320   
+200220Tomme Savoie IGP 1,5kg x4     LAI000025000030005160   
+200315Yaourt nature 4x125g x12      LAI000200000080000890   
+300050Diots de Savoie 6x400g        CHA000015000010003075   
+300120Jambon cru Savoie 1kg x2      CHA000010000005004690   
+400010Boeuf hache 5% 10x250g        BOU000040000025002750   
+500030Tartiflette 2kg x2            TRA000018000010002240   </code></pre></div>
+</section>
+
+<section>
+  <h2>Pistes d'évolution</h2>
+  <ul>
+    <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
+    <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
+    <li><b>Modernisation progressive</b> : l'export CSV ouvre déjà les données sans toucher au batch. Ensuite, une base relationnelle partagée, puis des écrans web au-dessus, avec les tests de non-régression comme filet de sécurité.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Lancer la démo</h2>
+<pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
+make build                  # compile les deux programmes
+./run.sh                    # lance la chaîne batch
+make test                   # tests de non-régression</code></pre>
+</section>
+
+</main>
+<footer>Projet réalisé par Maulde Regnier · décembre 2026</footer>
+<script>
+document.querySelectorAll('.onglet').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var g = b.dataset.groupe;
+    document.querySelectorAll('[data-groupe="' + g + '"]').forEach(function (e) { e.classList.remove('actif'); });
+    b.classList.add('actif');
+    document.getElementById(b.dataset.cible).classList.add('actif');
+  });
+});
+</script>
+</body>
+</html>

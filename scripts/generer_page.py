@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Genere docs/index.html : page de presentation statique du projet.
+A relancer apres ./run.sh pour mettre a jour le code et les sorties affiches.
+Usage : python3 scripts/generer_page.py
+"""
+import html, pathlib, re
+
+RACINE = pathlib.Path(__file__).resolve().parent.parent
+
+def lire(chemin):
+    return (RACINE / chemin).read_text(encoding="utf-8").rstrip("\n")
+
+def bloc(chemin, langue=""):
+    texte = html.escape(lire(chemin))
+    if langue == "cobol":
+        # coloration minimale : commentaires et mots cles de division/section
+        lignes = []
+        for l in texte.split("\n"):
+            if len(l) > 6 and l[6] == "*":
+                l = f'<span class="com">{l}</span>'
+            else:
+                l = re.sub(r"\b([A-Z0-9-]+ (DIVISION|SECTION))\b",
+                           r'<span class="div">\1</span>', l)
+                l = re.sub(r"^(       )(\d{4}-[A-Z0-9-]+\.)",
+                           r'\1<span class="par">\2</span>', l)
+            lignes.append(l)
+        texte = "\n".join(lignes)
+    return f"<pre><code>{texte}</code></pre>"
+
+ONGLETS_CODE = [
+    ("CSDPREP.cbl", "src/CSDPREP.cbl", "cobol"),
+    ("CSDEXPRT.cbl", "src/CSDEXPRT.cbl", "cobol"),
+    ("ARTICLE.cpy", "copy/ARTICLE.cpy", "cobol"),
+    ("COMMANDE.cpy", "copy/COMMANDE.cpy", "cobol"),
+    ("PREPA.cpy", "copy/PREPA.cpy", "cobol"),
+    ("run.sh", "run.sh", ""),
+]
+ONGLETS_SORTIES = [
+    ("RAPPORT.TXT", "tests/attendu/RAPPORT.TXT"),
+    ("REJETS.DAT", "tests/attendu/REJETS.DAT"),
+    ("PREPA.DAT", "tests/attendu/PREPA.DAT"),
+    ("STOCK.csv", "tests/attendu/STOCK.csv"),
+    ("COMMANDES.DAT (entree)", "data/COMMANDES.DAT"),
+    ("ARTICLES.DAT (entree)", "data/ARTICLES.DAT"),
+]
+
+def onglets(groupe, items):
+    boutons, panneaux = [], []
+    for i, item in enumerate(items):
+        nom, chemin = item[0], item[1]
+        langue = item[2] if len(item) > 2 else ""
+        actif = " actif" if i == 0 else ""
+        boutons.append(f'<button class="onglet{actif}" data-groupe="{groupe}" data-cible="{groupe}-{i}">{html.escape(nom)}</button>')
+        panneaux.append(f'<div class="panneau{actif}" id="{groupe}-{i}" data-groupe="{groupe}">{bloc(chemin, langue)}</div>')
+    return f'<div class="onglets">{"".join(boutons)}</div>' + "".join(panneaux)
+
+nb_lignes = sum(len(lire(p).split("\n")) for _, p, _ in ONGLETS_CODE[:5])
+
+PAGE = f"""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Démo COBOL : batch de préparation des livraisons magasins</title>
+<style>
+:root {{ --fond:#f6f5f1; --carte:#fff; --texte:#1f2328; --doux:#5b6169; --accent:#1f5f8b; --bord:#dedbd2; --code:#14181d; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fond); color:var(--texte); }}
+header {{ background:#12324a; color:#fff; padding:56px 24px 44px; }}
+header .contenu, main {{ max-width:1040px; margin:0 auto; }}
+header h1 {{ margin:0 0 10px; font-size:2rem; line-height:1.25; }}
+header p {{ margin:0; color:#cfdce6; max-width:720px; }}
+.badges {{ margin-top:20px; display:flex; flex-wrap:wrap; gap:8px; }}
+.badges span {{ background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); padding:3px 10px; border-radius:999px; font-size:.85rem; }}
+main {{ padding:32px 24px 64px; }}
+section {{ margin-bottom:44px; }}
+h2 {{ font-size:1.35rem; margin:0 0 14px; }}
+.grille {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }}
+.carte {{ background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:16px 18px; }}
+.carte b {{ display:block; margin-bottom:4px; }}
+.carte p {{ margin:0; color:var(--doux); font-size:.95rem; }}
+.chiffres {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; }}
+.chiffres div {{ background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:14px 18px; }}
+.chiffres strong {{ display:block; font-size:1.6rem; color:var(--accent); }}
+.chiffres span {{ color:var(--doux); font-size:.9rem; }}
+table {{ width:100%; border-collapse:collapse; background:var(--carte); border:1px solid var(--bord); border-radius:10px; overflow:hidden; font-size:.95rem; }}
+th, td {{ text-align:left; padding:9px 12px; border-bottom:1px solid var(--bord); vertical-align:top; }}
+th {{ background:#eeece6; }}
+.onglets {{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:-1px; }}
+.onglet {{ font:inherit; font-size:.88rem; border:1px solid var(--bord); border-bottom:none; background:#e9e7e0; padding:6px 12px; border-radius:8px 8px 0 0; cursor:pointer; }}
+.onglet.actif {{ background:var(--code); color:#fff; border-color:var(--code); }}
+.panneau {{ display:none; }}
+.panneau.actif {{ display:block; }}
+pre {{ margin:0; background:var(--code); color:#e6edf3; padding:18px; border-radius:0 10px 10px 10px; overflow:auto; max-height:640px; font:13px/1.5 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace; }}
+pre .com {{ color:#8b949e; }}
+pre .div {{ color:#79c0ff; font-weight:600; }}
+pre .par {{ color:#ffa657; }}
+ol li, ul li {{ margin-bottom:6px; }}
+footer {{ text-align:center; color:var(--doux); font-size:.9rem; padding:24px; border-top:1px solid var(--bord); }}
+code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:.9em; }}
+</style>
+</head>
+<body>
+<header><div class="contenu">
+  <h1>Batch COBOL de préparation des livraisons magasins</h1>
+  <p>Un projet de démonstration pour une plateforme logistique de produits frais : contrôle des commandes des magasins, réservation du stock, lignes de préparation pour l'entrepôt, compte rendu d'exploitation et alertes de réapprovisionnement.</p>
+  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Export CSV</span></div>
+</div></header>
+<main>
+
+<section>
+  <h2>Le besoin métier</h2>
+  <div class="grille">
+    <div class="carte"><b>1. Contrôler</b><p>Chaque ligne de commande est vérifiée. Une ligne fausse est rejetée avec un code et un motif.</p></div>
+    <div class="carte"><b>2. Réserver le stock</b><p>Service complet, partiel ou rupture, article par article.</p></div>
+    <div class="carte"><b>3. Préparer</b><p>Les lignes de préparation partent vers l'entrepôt (WMS, trieur).</p></div>
+    <div class="carte"><b>4. Rendre compte</b><p>Détail et total par magasin, taux de service, valeur à livrer, articles à réapprovisionner.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Résultat sur les données d'exemple</h2>
+  <div class="chiffres">
+    <div><strong>19</strong><span>lignes de commande lues</span></div>
+    <div><strong>4</strong><span>lignes rejetées avec motif</span></div>
+    <div><strong>405</strong><span>colis à préparer</span></div>
+    <div><strong>96 %</strong><span>taux de service colis</span></div>
+    <div><strong>7</strong><span>alertes de réapprovisionnement</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Ce que montre le code</h2>
+  <table>
+    <tr><th>Technique</th><th>Pourquoi</th></tr>
+    <tr><td>Copybooks (<code class="inline">COPY</code>)</td><td>Un seul descriptif d'enregistrement partagé par tous les programmes.</td></tr>
+    <tr><td><code class="inline">SORT</code> avec procédure de sortie</td><td>Trier les commandes par magasin et les traiter au fil du tri.</td></tr>
+    <tr><td>Rupture de contrôle</td><td>Entête, détail et total par magasin, comme dans tout état batch.</td></tr>
+    <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
+    <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
+    <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
+    <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
+    <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Le code ({nb_lignes} lignes de COBOL)</h2>
+  {onglets("code", ONGLETS_CODE)}
+</section>
+
+<section>
+  <h2>Les sorties d'exécution</h2>
+  {onglets("sortie", ONGLETS_SORTIES)}
+</section>
+
+<section>
+  <h2>Pistes d'évolution</h2>
+  <ul>
+    <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
+    <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
+    <li><b>Modernisation progressive</b> : l'export CSV ouvre déjà les données sans toucher au batch. Ensuite, une base relationnelle partagée, puis des écrans web au-dessus, avec les tests de non-régression comme filet de sécurité.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Lancer la démo</h2>
+<pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
+make build                  # compile les deux programmes
+./run.sh                    # lance la chaîne batch
+make test                   # tests de non-régression</code></pre>
+</section>
+
+</main>
+<footer>Projet réalisé par Maulde Regnier · décembre 2026</footer>
+<script>
+document.querySelectorAll('.onglet').forEach(function (b) {{
+  b.addEventListener('click', function () {{
+    var g = b.dataset.groupe;
+    document.querySelectorAll('[data-groupe="' + g + '"]').forEach(function (e) {{ e.classList.remove('actif'); }});
+    b.classList.add('actif');
+    document.getElementById(b.dataset.cible).classList.add('actif');
+  }});
+}});
+</script>
+</body>
+</html>
+"""
+
+(RACINE / "docs").mkdir(exist_ok=True)
+(RACINE / "docs" / "index.html").write_text(PAGE, encoding="utf-8")
+print("docs/index.html genere")

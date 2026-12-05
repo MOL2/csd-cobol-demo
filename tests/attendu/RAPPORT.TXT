@@ -1,0 +1,67 @@
+================================================================================
+CSD - PREPARATION DES LIVRAISONS DU 06/12/2026                 PROGRAMME CSDPREP
+================================================================================
+
+MAGASIN : MAG01
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000101 100101  Pommes Savoie IGP 6kg          20     20  C        290,00
+  C0000101 200110  Reblochon Savoie AOP x6        10     10  C        432,00
+  C0000101 300050  Diots de Savoie 6x400g          8      8  C        246,00
+  C0000104 200220  Tomme Savoie IGP 1,5kg x4      15     15  C        774,00
+  C0000104 300120  Jambon cru Savoie 1kg x2        3      3  C        140,70
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG01 :   5 lignes      56 colis                  1.882,70 EUR
+
+MAGASIN : MAG02
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000102 100205  Salade batavia x12             20     20  C        196,00
+  C0000102 200220  Tomme Savoie IGP 1,5kg x4      15     10  P        516,00
+  C0000102 500030  Tartiflette 2kg x2             12     12  C        268,80
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG02 :   3 lignes      42 colis                    980,80 EUR
+
+MAGASIN : MAG03
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000103 100101  Pommes Savoie IGP 6kg          60     60  C        870,00
+  C0000103 200315  Yaourt nature 4x125g x12      150    150  C      1.335,00
+  C0000103 300050  Diots de Savoie 6x400g         10      7  P        215,25
+  C0000103 400010  Boeuf hache 5% 10x250g         40     40  C      1.100,00
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG03 :   4 lignes     257 colis                  3.520,25 EUR
+
+MAGASIN : MAG04
+  COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
+--------------------------------------------------------------------------------
+  C0000105 100205  Salade batavia x12             15     10  P         98,00
+  C0000105 200110  Reblochon Savoie AOP x6        40     40  C      1.728,00
+  C0000105 300050  Diots de Savoie 6x400g          4      0  R          0,00
+--------------------------------------------------------------------------------
+  TOTAL MAG MAG04 :   3 lignes      50 colis                  1.826,00 EUR
+
+================================================================================
+SYNTHESE
+================================================================================
+  Lignes de commande lues                          19
+    dont servies completes                         11
+    dont servies partielles                         3
+    dont en rupture                                 1
+    dont rejetees                                   4
+  Colis demandes (lignes valides)                 422
+  Colis a preparer                                405
+  Taux de service colis (%)                        96,00
+  Valeur HT a livrer (EUR)                      8.209,75
+
+ARTICLES A REAPPROVISIONNER (stock < seuil)
+  CODE   LIBELLE                        RAY    STOCK    SEUIL  A CDER
+--------------------------------------------------------------------------------
+  100205 Salade batavia x12             FRU        0       50      100
+  200110 Reblochon Savoie AOP x6        LAI       10       20       30
+  200220 Tomme Savoie IGP 1,5kg x4      LAI        0       30       60
+  200315 Yaourt nature 4x125g x12       LAI       50       80      110
+  300050 Diots de Savoie 6x400g         CHA        0       10       20
+  400010 Boeuf hache 5% 10x250g         BOU        0       25       50
+  500030 Tartiflette 2kg x2             TRA        6       10       14
+================================================================================
