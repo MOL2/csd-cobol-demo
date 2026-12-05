@@ -113,6 +113,8 @@ Ces exemples illustrent les pistes de modernisation propres à isCOBOL. Ils ne s
 
 **Fichiers indexés** : en production, le fichier articles serait un fichier indexé (isCOBOL JISAM ou c-tree), lu par clé (`READ ... KEY IS`), au lieu d'être chargé en mémoire.
 
+**Prochaine étape : lire les fichiers en SQL via ODBC, comme le permet isCOBOL avec c-tree.** c-treeRTG, le gestionnaire de fichiers indexés de FairCom proposé avec isCOBOL, [ajoute un serveur SQL au-dessus des fichiers COBOL](https://www.veryant.com/products/iscobol/cobol-ctreeace.html) : les programmes continuent de lire et d'écrire leurs fichiers indexés, et un tableur, un outil de reporting ou une application web lisent les mêmes données en SQL par ODBC ou JDBC. C'est la manière la plus directe d'« ouvrir la base » sans réécrire le batch, et la maquette web pourrait s'alimenter ainsi.
+
 ## Ce que montre le code
 
 | Technique COBOL | Où | Pourquoi |
@@ -172,5 +174,6 @@ C'est une démonstration, pas un logiciel de production. Les limites sont des su
 - **Priorité entre magasins** : le stock est servi dans l'ordre du tri (magasin par magasin). En réalité, on répartirait une rupture au prorata des demandes, ou selon une priorité magasin. C'est une règle à définir avec le métier.
 - **Produits frais** : pas de gestion des lots ni des DLC (premier périmé, premier sorti). Ce serait la prochaine évolution.
 - **Ordre de prélèvement** : les zones sortent dans l'ordre de leur code. Dans un vrai entrepôt, on suivrait l'ordre du parcours (et l'emplacement de chaque article), et on pourrait éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.
+- **Accès SQL** : Lire les fichiers en SQL via ODBC, comme le permet isCOBOL avec c-tree. Les programmes ne changent pas, seuls les fichiers passent sous c-tree.
 - **Fichiers séquentiels** : en production, le stock serait plutôt dans un fichier indexé ou une base de données.
 - **Modernisation progressive** : l'export CSV (`CSDEXPRT`) montre une première étape sans risque. Le batch COBOL reste maître et les données deviennent lisibles par un tableur, une base SQL ou une application web. Les étapes suivantes seraient une base relationnelle partagée, puis des écrans web au-dessus, en gardant les tests de non-régression pour vérifier que les résultats ne changent pas.

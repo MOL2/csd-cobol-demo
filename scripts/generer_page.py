@@ -172,6 +172,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
     <li><b>Parcours de prélèvement</b> : suivre l'ordre réel des allées et des emplacements, ou éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.</li>
     <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
+    <li><b>Prochaine étape : lire les fichiers en SQL via ODBC, comme le permet isCOBOL avec c-tree.</b> c-treeRTG ajoute un serveur SQL au-dessus des fichiers indexés COBOL : les programmes ne changent pas, et un tableur, un outil de reporting ou la maquette web lisent les mêmes données par ODBC ou JDBC.</li>
     <li><b>Modernisation progressive avec isCOBOL</b> : l'export CSV ouvre déjà les données sans toucher au batch. isCOBOL permet ensuite le SQL embarqué (JDBC) vers une base relationnelle, l'appel de classes Java depuis le COBOL et des écrans graphiques ou web, avec les tests de non-régression comme filet de sécurité.</li>
   </ul>
 </section>
