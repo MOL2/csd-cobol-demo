@@ -20,11 +20,12 @@ test:
 	./tests/test.sh
 
 # ---------------------------------------------------------------------------
-# Repli sans licence isCOBOL : GnuCOBOL (gratuit), pour le meme code source.
-#   make build-gnucobol && COBOL=gnucobol ./run.sh
+# GnuCOBOL (gratuit), pour le meme code source, sans licence isCOBOL.
+# -std=cobol85 : refuse tout ce qui n'est pas du COBOL 85 standard.
+#   make build-gnucobol && ./run.sh
 # ---------------------------------------------------------------------------
 COBC   ?= cobc
-FLAGS  ?= -x -Wall -I copy
+FLAGS  ?= -x -std=cobol85 -Wall -I copy
 
 build-gnucobol: bin/gnucobol/csdprep bin/gnucobol/csdbons bin/gnucobol/csdexprt
 

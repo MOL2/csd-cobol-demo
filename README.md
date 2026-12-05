@@ -1,6 +1,8 @@
-# Batch isCOBOL de préparation des livraisons magasins
+# Batch COBOL 85 de préparation des livraisons magasins
 
-Projet de démonstration écrit par Maulde Regnier pour **isCOBOL** (Veryant), le compilateur COBOL qui produit des classes Java et tourne sur la JVM. Il montre comment j'aborde un outil de gestion commerciale et logistique en isCOBOL, comme celui d'une plateforme de produits frais qui livre des magasins chaque jour : une chaîne batch de trois programmes, configurée pour `iscc` et `iscrun`, des données d'exemple, des tests de non-régression et une maquette web.
+Projet de démonstration écrit par Maulde Regnier en **COBOL 85 standard**, pour un environnement **isCOBOL** (Veryant), le compilateur COBOL qui produit des classes Java et tourne sur la JVM. Il montre comment j'aborde un outil de gestion commerciale et logistique, comme celui d'une plateforme de produits frais qui livre des magasins chaque jour : une chaîne batch de trois programmes, des données d'exemple, des tests de non-régression et une maquette web.
+
+> **Licence isCOBOL** : isCOBOL est un produit commercial qui demande une licence Veryant, que je n'ai pas. La démo a donc été compilée et testée avec **GnuCOBOL**, gratuit, en mode strict COBOL 85 (`cobc -std=cobol85`). Le projet est prêt pour isCOBOL (`iscc`, `iscrun`, `iscobol.properties`), mais n'a pas encore été compilé avec.
 
 ## Le besoin métier simulé
 
@@ -31,44 +33,49 @@ src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte re
 src/CSDBONS.cbl      étape 2 : bons de préparation pour les opérateurs
 src/CSDEXPRT.cbl     étape 3 : export CSV du stock mis à jour
 data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
-run.sh               la chaîne batch isCOBOL (l'équivalent d'un JCL à trois étapes)
+run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes)
 iscobol.properties   configuration isCOBOL passée à iscrun (-c)
-Makefile             compilation iscc
-tests/test.sh        tests de non-régression + sorties de référence (tests/attendu)
+Makefile             compilation iscc (isCOBOL) ou cobc -std=cobol85 (GnuCOBOL)
+scripts/cobol.sh     choix du compilateur, carte paramètre et code retour
+tests/test.sh        tests de non-régression + contrôle COBOL 85 + sorties de référence
 docs/                page de présentation et maquette web (statiques, à déposer sur un hébergeur)
 ```
 
-## Lancer la démo avec isCOBOL
-
-isCOBOL compile chaque programme en classe Java (`iscc`) et l'exécute sur la JVM (`iscrun`).
+## Lancer la démo
 
 ```bash
-make build        # iscc -sp=copy -od=bin/iscobol : classes Java des trois programmes
-./run.sh          # iscrun -c iscobol.properties CSDPREP, puis CSDBONS, puis CSDEXPRT
-make test         # rejoue la chaîne et compare aux sorties de référence
+make build-gnucobol   # GnuCOBOL : cobc -x -std=cobol85, sans licence
+./run.sh              # la chaîne : CSDPREP, puis CSDBONS, puis CSDEXPRT
+make test             # rejoue la chaîne et compare aux sorties de référence
 ```
+
+Avec une licence isCOBOL, `make build` compile les classes Java (`iscc`) et `./run.sh` lance alors la chaîne avec `iscrun`. Le script choisit isCOBOL s'il est installé, sinon GnuCOBOL (forcer avec `COBOL=iscobol` ou `COBOL=gnucobol`).
 
 Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`. `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
 
-### Ce qui est propre à isCOBOL
+### COBOL 85 standard
+
+Les trois programmes compilent avec `cobc -std=cobol85`, qui refuse ce qui n'est pas dans la norme (contrôlé par `make test`). Pour y arriver, aucune extension de compilateur n'est utilisée :
+
+- **Date de traitement** : lue dans une carte paramètre (fichier `PARAM`, déclaré `OPTIONAL`) plutôt que dans une variable d'environnement. Sans date, le programme prend le lendemain (`ACCEPT ... FROM DATE`, au format AAMMJJ de la norme, siècle ajouté).
+- **Code retour** : `RETURN-CODE` n'est pas dans la norme. Chaque étape écrit son code (0, 4 ou 16) dans un fichier `CODERET`, que le script lit comme un ordonnanceur : 0 et 4, on continue, 16, on arrête.
+- **Pas de `FUNCTION TRIM`** (arrivée en COBOL 2002) : le paragraphe `1100-AJOUTER-ZONE` de `CSDEXPRT` cherche lui-même les bornes du texte.
+- Seule entorse : `ORGANIZATION LINE SEQUENTIAL`, pour des fichiers texte lisibles. Elle n'est pas dans la norme de 1985 mais tous les compilateurs la connaissent, isCOBOL et GnuCOBOL compris. Les fonctions de date (`INTEGER-OF-DATE`) viennent de l'amendement de 1989 à COBOL 85.
+
+### GnuCOBOL et isCOBOL
+
+| | GnuCOBOL | isCOBOL (Veryant) |
+|---|---|---|
+| Licence | Libre et gratuit | Commercial, licence payante (version d'essai sur demande) |
+| Compilation | COBOL traduit en C, puis exécutable natif | COBOL compilé en classes Java, exécuté sur la JVM par `iscrun` |
+| Code COBOL 85 | Compilé tel quel | Compilé tel quel : les mêmes sources servent aux deux |
+| Ce qu'il ajoute | Compatibilité avec les dialectes IBM et Micro Focus | Appel de classes Java, écrans graphiques et web, SQL embarqué, fichiers c-tree lisibles en SQL via ODBC, outils de débogage et de supervision |
+
+### Avec isCOBOL
 
 - **Noms de fichiers** : chaque `ASSIGN TO "ARTICLES"` est résolu par la variable d'environnement `ARTICLES` exportée par `run.sh`, grâce à `iscobol.file.env_naming=true` dans `iscobol.properties`. Un chemin fixe peut aussi être donné par la propriété `iscobol.articles` ([doc Veryant](https://support.veryant.com/phpkb/print.php?id=123)).
 - **Configuration** : `iscrun -c iscobol.properties PROGRAMME` charge le fichier de propriétés ([doc Veryant](https://support.veryant.com/phpkb/print.php?id=31)).
-- **Date de traitement** : `ACCEPT ... FROM ENVIRONMENT "CSD_DATE_TRAITEMENT"` lit la variable exportée par le script.
-- **Code retour** : `RETURN-CODE` devient le code de sortie de `iscrun`, que le script teste comme un ordonnanceur (0 et 4 : on continue, 16 : on arrête).
-- **COBOL 85 standard** : `SORT`, `SEARCH ALL`, `OCCURS DEPENDING ON`, `LINE SEQUENTIAL`, `DECIMAL-POINT IS COMMA`, sans extension propre à un autre compilateur.
-
-### Obtenir isCOBOL
-
-Veryant propose une **Trial Edition** (compilateur, IDE, débogueur, EIS et Database Bridge) avec une licence temporaire, à demander sur la [page des éditions](https://www.veryant.com/editions.html) ou à info@veryant.com. Les options exactes de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
-
-### Sans licence isCOBOL
-
-Le même code source compile aussi avec GnuCOBOL, gratuit. C'est ainsi que la démo a été vérifiée en attendant une licence d'évaluation (le chemin isCOBOL du script a été vérifié avec un `iscrun` simulé) :
-
-```bash
-make build-gnucobol && COBOL=gnucobol ./run.sh     # COBOL=gnucobol make test pour les tests
-```
+- **Obtenir isCOBOL** : Veryant propose une **Trial Edition** avec une licence temporaire, à demander sur la [page des éditions](https://www.veryant.com/editions.html) ou à info@veryant.com. Les options exactes de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
 
 ## Ce qu'isCOBOL permettrait d'ajouter
 
@@ -114,9 +121,10 @@ Ces exemples illustrent les pistes de modernisation propres à isCOBOL. Ils ne s
 | `REDEFINES` + table en `VALUE` | `CSDBONS WS-ZONES` | Table des zones de l'entrepôt (libellé, température) écrite dans le programme |
 | Table en mémoire + `SEARCH ALL` | `2000-`, `3300-` | Recherche dichotomique d'un article. Le programme vérifie que le fichier est trié, sinon il s'arrête |
 | `EVALUATE TRUE` | `3300-`, `3400-` | Règles de gestion lisibles : un contrôle, un motif |
-| `FILE STATUS` + code retour | `9900-`, `9000-` | 0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne s'arrête au-delà de 4 |
+| `FILE STATUS` + code retour | `9900-`, `9990-` | 0 = OK, 4 = OK avec rejets, 16 = erreur, écrit dans `CODERET`. La chaîne s'arrête au-delà de 4 |
+| Carte paramètre `OPTIONAL` | `1050-LIRE-PARAM` | La date de traitement est donnée par le script, comme une carte SYSIN |
 | Zones d'édition, `DECIMAL-POINT IS COMMA` | `L-DETAIL`, `L-STAT` | Montants au format français dans le compte rendu |
-| Noms logiques de fichiers | `SELECT ... ASSIGN` + `DD_xxx` | Les chemins sont donnés à l'exécution, comme des cartes DD en JCL |
+| Noms logiques de fichiers | `SELECT ... ASSIGN` + variables de `run.sh` | Les chemins sont donnés à l'exécution, comme des cartes DD en JCL |
 
 ## Règles de gestion
 
