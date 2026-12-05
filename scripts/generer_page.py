@@ -35,6 +35,8 @@ ONGLETS_CODE = [
     ("COMMANDE.cpy", "copy/COMMANDE.cpy", "cobol"),
     ("PREPA.cpy", "copy/PREPA.cpy", "cobol"),
     ("run.sh", "run.sh", ""),
+    ("cobol.sh", "scripts/cobol.sh", ""),
+    ("Makefile", "Makefile", ""),
     ("iscobol.properties", "iscobol.properties", ""),
 ]
 ONGLETS_SORTIES = [
@@ -64,7 +66,7 @@ PAGE = f"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Démo COBOL : batch de préparation des livraisons magasins</title>
+<title>Démo isCOBOL : batch de préparation des livraisons magasins</title>
 <style>
 :root {{ --fond:#f6f5f1; --carte:#fff; --texte:#1f2328; --doux:#5b6169; --accent:#1f5f8b; --bord:#dedbd2; --code:#14181d; }}
 * {{ box-sizing:border-box; }}
@@ -105,10 +107,10 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 </head>
 <body>
 <header><div class="contenu">
-  <h1>Batch COBOL de préparation des livraisons magasins</h1>
+  <h1>Batch isCOBOL de préparation des livraisons magasins</h1>
   <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
   <p style="margin-top:18px"><a href="maquette.html" style="display:inline-block;background:#fff;color:#12324a;font-weight:600;padding:9px 18px;border-radius:999px;text-decoration:none">Voir la maquette web de l'outil →</a></p>
-  <div class="badges"><span>COBOL 85 compatible isCOBOL</span><span>Testé avec GnuCOBOL 3</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
+  <div class="badges"><span>isCOBOL (Veryant)</span><span>iscc · iscrun · JVM</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
 </div></header>
 <main>
 
@@ -146,13 +148,13 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
-    <tr><td>Compatible isCOBOL</td><td>COBOL 85 standard, sans extension propre à un compilateur. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> et un fichier de propriétés : le même script lance la chaîne avec <code class="inline">iscrun</code> (isCOBOL, JVM) ou GnuCOBOL.</td></tr>
+    <tr><td>Configuration isCOBOL</td><td>Chaque étape est lancée par <code class="inline">iscrun -c iscobol.properties</code>. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> : chaque <code class="inline">ASSIGN TO</code> lit la variable du même nom exportée par le script, comme une carte DD.</td></tr>
     <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
   </table>
 </section>
 
 <section>
-  <h2>Le code ({nb_lignes} lignes de COBOL)</h2>
+  <h2>Le code ({nb_lignes} lignes de COBOL pour isCOBOL)</h2>
   {onglets("code", ONGLETS_CODE)}
 </section>
 
@@ -179,14 +181,10 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 
 <section>
   <h2>Lancer la démo</h2>
-<pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
-make build                  # compile les trois programmes
-./run.sh                    # lance la chaîne batch
-make test                   # tests de non-régression
-
-# Avec isCOBOL (Veryant)
-make build-iscobol          # iscc : classes Java
-COBOL=iscobol ./run.sh      # iscrun -c iscobol.properties ...</code></pre>
+<pre><code>make build        # iscc : classes Java des trois programmes
+./run.sh          # iscrun -c iscobol.properties CSDPREP, CSDBONS, CSDEXPRT
+make test         # tests de non-régression</code></pre>
+  <p style="color:var(--doux);font-size:.9rem">isCOBOL s'obtient auprès de Veryant (Trial Edition avec licence temporaire). Le même code compile aussi avec GnuCOBOL, gratuit, qui a servi à vérifier la démo : <code class="inline">COBOL=gnucobol ./run.sh</code>.</p>
 </section>
 
 </main>

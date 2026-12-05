@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Tests de non-regression : on rejoue la chaine sur les donnees d'exemple
 # et on compare chaque sortie a la sortie de reference (tests/attendu).
+# Compilateur : isCOBOL par defaut, COBOL=gnucobol pour le repli gratuit.
 set -u
 cd "$(dirname "$0")/.."
+. scripts/cobol.sh
+echo "Compilateur : $COBOL"
 ok=0; ko=0
 check() { if [ "$1" = "0" ]; then echo "  OK   $2"; ok=$((ok+1)); else echo "  KO   $2"; ko=$((ko+1)); fi; }
 
@@ -19,15 +22,15 @@ export ARTMAJ=$tmp/a PREPA=$tmp/p REJETS=$tmp/r RAPPORT=$tmp/t
 
 echo "Test 2 : fichier articles non trie -> arret code 16"
 sort -r data/ARTICLES.DAT > "$tmp/articles_desordre.dat"
-ARTICLES=$tmp/articles_desordre.dat ./bin/csdprep > /dev/null 2>&1; rc=$?
+ARTICLES=$tmp/articles_desordre.dat lancer CSDPREP > /dev/null 2>&1; rc=$?
 [ "$rc" = "16" ]; check $? "code retour 16"
 
 echo "Test 3 : fichier articles absent -> arret code 16"
-ARTICLES=$tmp/inexistant.dat ./bin/csdprep > /dev/null 2>&1; rc=$?
+ARTICLES=$tmp/inexistant.dat lancer CSDPREP > /dev/null 2>&1; rc=$?
 [ "$rc" = "16" ]; check $? "code retour 16"
 
 echo "Test 4 : autre date de livraison -> toutes les lignes rejetees E04"
-ARTICLES=data/ARTICLES.DAT CSD_DATE_TRAITEMENT=20261207 ./bin/csdprep > /dev/null
+ARTICLES=data/ARTICLES.DAT CSD_DATE_TRAITEMENT=20261207 lancer CSDPREP > /dev/null
 n=$(grep -c " E04 " "$tmp/r"); t=$(grep -c . data/COMMANDES.DAT)
 # les lignes en erreur de quantite sont rejetees avant le controle de date
 [ "$n" = "$((t-2))" ]; check $? "$n lignes rejetees E04 sur $t"

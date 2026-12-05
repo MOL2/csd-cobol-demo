@@ -14,7 +14,8 @@
       *              ARTMAJ (articles, pour le libelle)                *
       * SORTIE     : BONS   (bons de preparation a imprimer)           *
       * AUTEUR     : Maulde Regnier                                    *
-      * COMPILATION: cobc -x -I copy -o bin/csdbons src/CSDBONS.cbl    *
+      * COMPILATION: iscc -sp=copy src/CSDBONS.cbl (isCOBOL)           *
+      *              cobc -x -I copy src/CSDBONS.cbl (GnuCOBOL)        *
       * CODE RETOUR: 0 = OK, 16 = erreur fichier                       *
       *================================================================*
        IDENTIFICATION DIVISION.

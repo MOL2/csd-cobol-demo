@@ -1,8 +1,6 @@
-# CSD COBOL : batch de préparation des livraisons magasins
+# Batch isCOBOL de préparation des livraisons magasins
 
-Petit projet COBOL de démonstration, écrit par Maulde Regnier pour montrer comment j'aborde un outil de gestion commerciale et logistique en COBOL, comme celui d'une plateforme de produits frais qui livre des magasins chaque jour.
-
-Le code est du **COBOL 85 standard, compatible isCOBOL** (Veryant, le compilateur COBOL qui produit du Java et tourne sur la JVM) et **GnuCOBOL 3** (gratuit, utilisé ici pour compiler et tester). Il tourne sur des données d'exemple et contient des tests de non-régression.
+Projet de démonstration écrit par Maulde Regnier pour **isCOBOL** (Veryant), le compilateur COBOL qui produit des classes Java et tourne sur la JVM. Il montre comment j'aborde un outil de gestion commerciale et logistique en isCOBOL, comme celui d'une plateforme de produits frais qui livre des magasins chaque jour : une chaîne batch de trois programmes, configurée pour `iscc` et `iscrun`, des données d'exemple, des tests de non-régression et une maquette web.
 
 ## Le besoin métier simulé
 
@@ -33,54 +31,44 @@ src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte re
 src/CSDBONS.cbl      étape 2 : bons de préparation pour les opérateurs
 src/CSDEXPRT.cbl     étape 3 : export CSV du stock mis à jour
 data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
-run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes), GnuCOBOL ou isCOBOL
-iscobol.properties   configuration isCOBOL (noms de fichiers, date de traitement)
+run.sh               la chaîne batch isCOBOL (l'équivalent d'un JCL à trois étapes)
+iscobol.properties   configuration isCOBOL passée à iscrun (-c)
+Makefile             compilation iscc
 tests/test.sh        tests de non-régression + sorties de référence (tests/attendu)
 docs/                page de présentation et maquette web (statiques, à déposer sur un hébergeur)
 ```
 
-## Lancer la démo
-
-```bash
-sudo apt install gnucobol     # ou : brew install gnucobol
-make build                    # compile les trois programmes dans bin/
-./run.sh                      # lance la chaîne sur les données d'exemple
-make test                     # rejoue la chaîne et compare aux sorties de référence
-```
-
-Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`.
-
-`./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
-
-## Compiler et lancer avec isCOBOL
+## Lancer la démo avec isCOBOL
 
 isCOBOL compile chaque programme en classe Java (`iscc`) et l'exécute sur la JVM (`iscrun`).
 
 ```bash
-make build-iscobol            # iscc : classes Java dans bin/iscobol
-COBOL=iscobol ./run.sh        # iscrun -c iscobol.properties CSDPREP, puis CSDBONS, CSDEXPRT
+make build        # iscc -sp=copy -od=bin/iscobol : classes Java des trois programmes
+./run.sh          # iscrun -c iscobol.properties CSDPREP, puis CSDBONS, puis CSDEXPRT
+make test         # rejoue la chaîne et compare aux sorties de référence
 ```
 
-- **Noms de fichiers** : chaque `ASSIGN TO "ARTICLES"` est résolu par isCOBOL grâce à `iscobol.file.env_naming=true` : il cherche la propriété `iscobol.articles` (nom en minuscules) dans `iscobol.properties`, ou la variable d'environnement `ARTICLES` exportée par `run.sh`. GnuCOBOL lit les mêmes variables : un seul script pour les deux compilateurs.
-- **Date de traitement** : `ACCEPT ... FROM ENVIRONMENT "CSD_DATE_TRAITEMENT"`, lue dans la propriété `iscobol.csd_date_traitement` ou dans l'environnement.
-- **Code retour** : `RETURN-CODE` devient le code de sortie de `iscrun`, que le script teste comme un ordonnanceur.
-- **Pas d'extension propre à un compilateur** : `SORT`, `SEARCH ALL`, `OCCURS DEPENDING ON`, `LINE SEQUENTIAL`, `DECIMAL-POINT IS COMMA` sont standard.
+Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`. `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
 
-Je n'ai pas de licence isCOBOL : la chaîne a été testée avec GnuCOBOL, et le chemin isCOBOL du script avec un `iscrun` simulé. Les options de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
+### Ce qui est propre à isCOBOL
 
-Sources : [fichiers et variables d'environnement](https://support.veryant.com/phpkb/print.php?id=123), [renommer un ASSIGN TO par propriété](https://support.veryant.com/phpkb/print.php?id=273), [propriétés en ligne de commande](https://support.veryant.com/phpkb/print.php?id=31).
+- **Noms de fichiers** : chaque `ASSIGN TO "ARTICLES"` est résolu par la variable d'environnement `ARTICLES` exportée par `run.sh`, grâce à `iscobol.file.env_naming=true` dans `iscobol.properties`. Un chemin fixe peut aussi être donné par la propriété `iscobol.articles` ([doc Veryant](https://support.veryant.com/phpkb/print.php?id=123)).
+- **Configuration** : `iscrun -c iscobol.properties PROGRAMME` charge le fichier de propriétés ([doc Veryant](https://support.veryant.com/phpkb/print.php?id=31)).
+- **Date de traitement** : `ACCEPT ... FROM ENVIRONMENT "CSD_DATE_TRAITEMENT"` lit la variable exportée par le script.
+- **Code retour** : `RETURN-CODE` devient le code de sortie de `iscrun`, que le script teste comme un ordonnanceur (0 et 4 : on continue, 16 : on arrête).
+- **COBOL 85 standard** : `SORT`, `SEARCH ALL`, `OCCURS DEPENDING ON`, `LINE SEQUENTIAL`, `DECIMAL-POINT IS COMMA`, sans extension propre à un autre compilateur.
 
-## Maquette web
+### Obtenir isCOBOL
 
-`docs/maquette.html` est une maquette d'interface moderne au-dessus du batch, sans modifier le traitement COBOL :
+Veryant propose une **Trial Edition** (compilateur, IDE, débogueur, EIS et Database Bridge) avec une licence temporaire, à demander sur la [page des éditions](https://www.veryant.com/editions.html) ou à info@veryant.com. Les options exactes de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
 
-- **Tableau de bord** : lignes reçues, colis à préparer, taux de service, valeur à livrer, alertes, et préparation par magasin ;
-- **Commandes** : toutes les lignes avec leur statut (complet, partiel, rupture), filtrables par magasin et par statut ;
-- **Préparation** : le bon de chaque magasin, rangé par zone, à cocher sur tablette par l'opérateur, avec une barre de progression ;
-- **Stock** : stock restant face au seuil de réapprovisionnement, et quantité à commander ;
-- **Rejets** : les lignes refusées par le contrôle, avec leur motif.
+### Sans licence isCOBOL
 
-Elle est générée par `python3 scripts/generer_maquette.py` à partir des fichiers produits par le batch (`tests/attendu`) : un seul fichier HTML, sans dépendance. Dans un vrai projet, ces données viendraient d'une API ou d'une base alimentée par isCOBOL (SQL embarqué, appel Java).
+Le même code source compile aussi avec GnuCOBOL, gratuit. C'est ainsi que la démo a été vérifiée en attendant une licence d'évaluation (le chemin isCOBOL du script a été vérifié avec un `iscrun` simulé) :
+
+```bash
+make build-gnucobol && COBOL=gnucobol ./run.sh     # COBOL=gnucobol make test pour les tests
+```
 
 ## Ce qu'isCOBOL permettrait d'ajouter
 
