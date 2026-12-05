@@ -13,10 +13,11 @@
       *              - reecrit le fichier articles mis a jour          *
       * AUTEUR     : Maulde Regnier                                    *
       * DATE       : decembre 2026                                     *
-      * COMPILATION: cobc -x -I copy -o bin/csdprep src/CSDPREP.cbl    *
+      * COMPILATION: iscc -sp=copy src/CSDPREP.cbl (isCOBOL)           *
+      *              cobc -x -I copy src/CSDPREP.cbl (GnuCOBOL)        *
       * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *
-      * COMPATIBLE : GnuCOBOL 3 et isCOBOL (COBOL 85 standard, sans    *
-      *              extension propre a un compilateur)                *
+      * CIBLE      : isCOBOL (Veryant). COBOL 85 standard, sans        *
+      *              extension propre a un compilateur.                *
       *----------------------------------------------------------------*
       * FICHIERS (noms logiques, surchargeables par variable           *
       * d'environnement du meme nom, comme une carte DD en JCL) :      *

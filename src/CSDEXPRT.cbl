@@ -7,7 +7,8 @@
       *              le batch COBOL reste maitre, les donnees sont     *
       *              exposees sans toucher au programme existant.      *
       * AUTEUR     : Maulde Regnier                                    *
-      * COMPILATION: cobc -x -I copy -o bin/csdexprt src/CSDEXPRT.cbl  *
+      * COMPILATION: iscc -sp=copy src/CSDEXPRT.cbl (isCOBOL)          *
+      *              cobc -x -I copy src/CSDEXPRT.cbl (GnuCOBOL)       *
       * FICHIERS   : ARTMAJ (entree), STOCKCSV (sortie)                *
       *================================================================*
        IDENTIFICATION DIVISION.
