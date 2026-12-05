@@ -15,9 +15,11 @@
       * DATE       : decembre 2026                                     *
       * COMPILATION: cobc -x -I copy -o bin/csdprep src/CSDPREP.cbl    *
       * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *
+      * COMPATIBLE : GnuCOBOL 3 et isCOBOL (COBOL 85 standard, sans    *
+      *              extension propre a un compilateur)                *
       *----------------------------------------------------------------*
       * FICHIERS (noms logiques, surchargeables par variable           *
-      * d'environnement DD_xxx, comme une carte DD en JCL) :           *
+      * d'environnement du meme nom, comme une carte DD en JCL) :      *
       *   ARTICLES  entree   fichier articles trie par code            *
       *   COMMANDES entree   lignes de commandes magasins              *
       *   ARTMAJ    sortie   fichier articles avec stock mis a jour    *

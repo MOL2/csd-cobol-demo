@@ -45,8 +45,8 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <body>
 <header><div class="contenu">
   <h1>Batch COBOL de préparation des livraisons magasins</h1>
-  <p>Un projet de démonstration pour une plateforme logistique de produits frais : contrôle des commandes des magasins, réservation du stock, lignes de préparation pour l'entrepôt, compte rendu d'exploitation et alertes de réapprovisionnement.</p>
-  <div class="badges"><span>COBOL (GnuCOBOL 3)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Export CSV</span></div>
+  <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
+  <div class="badges"><span>COBOL 85 compatible isCOBOL</span><span>Testé avec GnuCOBOL 3</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
 </div></header>
 <main>
 
@@ -55,7 +55,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
   <div class="grille">
     <div class="carte"><b>1. Contrôler</b><p>Chaque ligne de commande est vérifiée. Une ligne fausse est rejetée avec un code et un motif.</p></div>
     <div class="carte"><b>2. Réserver le stock</b><p>Service complet, partiel ou rupture, article par article.</p></div>
-    <div class="carte"><b>3. Préparer</b><p>Les lignes de préparation partent vers l'entrepôt (WMS, trieur).</p></div>
+    <div class="carte"><b>3. Transmettre aux opérateurs</b><p>Un bon de préparation par magasin, rangé par zone de l'entrepôt, à cocher pendant le prélèvement.</p></div>
     <div class="carte"><b>4. Rendre compte</b><p>Détail et total par magasin, taux de service, valeur à livrer, articles à réapprovisionner.</p></div>
   </div>
 </section>
@@ -65,6 +65,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
   <div class="chiffres">
     <div><strong>19</strong><span>lignes de commande lues</span></div>
     <div><strong>4</strong><span>lignes rejetées avec motif</span></div>
+    <div><strong>4</strong><span>bons de préparation édités</span></div>
     <div><strong>405</strong><span>colis à préparer</span></div>
     <div><strong>96 %</strong><span>taux de service colis</span></div>
     <div><strong>7</strong><span>alertes de réapprovisionnement</span></div>
@@ -78,17 +79,19 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
     <tr><td>Copybooks (<code class="inline">COPY</code>)</td><td>Un seul descriptif d'enregistrement partagé par tous les programmes.</td></tr>
     <tr><td><code class="inline">SORT</code> avec procédure de sortie</td><td>Trier les commandes par magasin et les traiter au fil du tri.</td></tr>
     <tr><td>Rupture de contrôle</td><td>Entête, détail et total par magasin, comme dans tout état batch.</td></tr>
+    <tr><td>Double rupture</td><td>Les bons de préparation : un bon par magasin, un bloc par zone de l'entrepôt, avec des totaux à chaque niveau.</td></tr>
     <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. La chaîne batch s'arrête au-delà de 4.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
+    <tr><td>Compatible isCOBOL</td><td>COBOL 85 standard, sans extension propre à un compilateur. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> et un fichier de propriétés : le même script lance la chaîne avec <code class="inline">iscrun</code> (isCOBOL, JVM) ou GnuCOBOL.</td></tr>
     <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
   </table>
 </section>
 
 <section>
-  <h2>Le code (721 lignes de COBOL)</h2>
-  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-3">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-4">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-5">run.sh</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+  <h2>Le code (1094 lignes de COBOL)</h2>
+  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-4">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-5">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">run.sh</button><button class="onglet" data-groupe="code" data-cible="code-7">iscobol.properties</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
 <span class="com">      * PROGRAMME  : CSDPREP                                           *</span>
 <span class="com">      * OBJET      : Traitement batch de nuit des commandes magasins   *</span>
 <span class="com">      *              d&#x27;une plateforme logistique de produits frais.    *</span>
@@ -105,9 +108,11 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      * DATE       : decembre 2026                                     *</span>
 <span class="com">      * COMPILATION: cobc -x -I copy -o bin/csdprep src/CSDPREP.cbl    *</span>
 <span class="com">      * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *</span>
+<span class="com">      * COMPATIBLE : GnuCOBOL 3 et isCOBOL (COBOL 85 standard, sans    *</span>
+<span class="com">      *              extension propre a un compilateur)                *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * FICHIERS (noms logiques, surchargeables par variable           *</span>
-<span class="com">      * d&#x27;environnement DD_xxx, comme une carte DD en JCL) :           *</span>
+<span class="com">      * d&#x27;environnement du meme nom, comme une carte DD en JCL) :      *</span>
 <span class="com">      *   ARTICLES  entree   fichier articles trie par code            *</span>
 <span class="com">      *   COMMANDES entree   lignes de commandes magasins              *</span>
 <span class="com">      *   ARTMAJ    sortie   fichier articles avec stock mis a jour    *</span>
@@ -664,6 +669,376 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
               PERFORM 9000-FIN
            END-IF
            .</code></pre></div><div class="panneau" id="code-1" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+<span class="com">      * PROGRAMME  : CSDBONS                                           *</span>
+<span class="com">      * OBJET      : Edition des bons de preparation remis aux         *</span>
+<span class="com">      *              operateurs de l&#x27;entrepot.                         *</span>
+<span class="com">      *              - un bon par magasin, numerote                    *</span>
+<span class="com">      *              - lignes regroupees par zone de l&#x27;entrepot        *</span>
+<span class="com">      *                (rayon), pour un parcours de prelevement        *</span>
+<span class="com">      *                sans aller-retour (ici dans l&#x27;ordre du code     *</span>
+<span class="com">      *                zone, a remplacer par l&#x27;ordre du parcours reel) *</span>
+<span class="com">      *              - case a cocher et quantite prelevee a noter      *</span>
+<span class="com">      *              - ruptures signalees &quot;ne pas prelever&quot;            *</span>
+<span class="com">      *              - total de colis par zone et par bon              *</span>
+<span class="com">      * ENTREES    : PREPA  (lignes de preparation de CSDPREP)         *</span>
+<span class="com">      *              ARTMAJ (articles, pour le libelle)                *</span>
+<span class="com">      * SORTIE     : BONS   (bons de preparation a imprimer)           *</span>
+<span class="com">      * AUTEUR     : Maulde Regnier                                    *</span>
+<span class="com">      * COMPILATION: cobc -x -I copy -o bin/csdbons src/CSDBONS.cbl    *</span>
+<span class="com">      * CODE RETOUR: 0 = OK, 16 = erreur fichier                       *</span>
+<span class="com">      *================================================================*</span>
+       <span class="div">IDENTIFICATION DIVISION</span>.
+       PROGRAM-ID. CSDBONS.
+
+       <span class="div">ENVIRONMENT DIVISION</span>.
+       <span class="div">CONFIGURATION SECTION</span>.
+       SPECIAL-NAMES.
+           DECIMAL-POINT IS COMMA.
+
+       <span class="div">INPUT-OUTPUT SECTION</span>.
+       FILE-CONTROL.
+           SELECT F-ARTICLES ASSIGN TO &quot;ARTMAJ&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-ARTICLES.
+           SELECT F-PREPA    ASSIGN TO &quot;PREPA&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-PREPA.
+           SELECT F-BONS     ASSIGN TO &quot;BONS&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-BONS.
+           SELECT F-TRI      ASSIGN TO &quot;SORTWK&quot;.
+
+       <span class="div">DATA DIVISION</span>.
+       <span class="div">FILE SECTION</span>.
+       FD  F-ARTICLES.
+       01  E-ARTICLE.
+           COPY ARTICLE.
+
+       FD  F-PREPA.
+       01  E-PREPA                 PIC X(50).
+
+       FD  F-BONS.
+       01  S-LIGNE                 PIC X(80).
+
+       SD  F-TRI.
+       01  T-PREPA.
+           COPY PREPA.
+
+       <span class="div">WORKING-STORAGE SECTION</span>.
+       01  FS-ARTICLES             PIC XX.
+       01  FS-PREPA                PIC XX.
+       01  FS-BONS                 PIC XX.
+
+       01  WS-FIN-ARTICLES         PIC X VALUE &quot;N&quot;.
+           88  FIN-ARTICLES              VALUE &quot;O&quot;.
+       01  WS-FIN-TRI              PIC X VALUE &quot;N&quot;.
+           88  FIN-TRI                   VALUE &quot;O&quot;.
+
+       01  WS-DATE-ENV             PIC X(08).
+       01  WS-DATE-NUM             PIC 9(08).
+       01  WS-DATE-EDITEE          PIC X(10).
+
+<span class="com">      *--- Table des articles (libelles) ------------------------------*</span>
+       01  WS-NB-ARTICLES          PIC 9(04) VALUE ZERO.
+       01  WS-TABLE-ARTICLES.
+           05  WS-ARTICLE OCCURS 1 TO 2000 TIMES
+                          DEPENDING ON WS-NB-ARTICLES
+                          ASCENDING KEY IS TA-CODE
+                          INDEXED BY IX-ART.
+               10  TA-CODE         PIC X(06).
+               10  TA-LIBELLE      PIC X(30).
+
+<span class="com">      *--- Zones de l&#x27;entrepot (une par rayon) ------------------------*</span>
+       01  WS-ZONES-VALEURS.
+           05  FILLER  PIC X(33) VALUE
+                       &quot;BOUBoucherie           0 a 2 C   &quot;.
+           05  FILLER  PIC X(33) VALUE
+                       &quot;CHACharcuterie         0 a 4 C   &quot;.
+           05  FILLER  PIC X(33) VALUE
+                       &quot;FRUFruits et legumes   4 a 6 C   &quot;.
+           05  FILLER  PIC X(33) VALUE
+                       &quot;LAICremerie            2 a 4 C   &quot;.
+           05  FILLER  PIC X(33) VALUE
+                       &quot;TRATraiteur            0 a 3 C   &quot;.
+       01  WS-ZONES REDEFINES WS-ZONES-VALEURS.
+           05  WS-ZONE OCCURS 5 TIMES
+                       ASCENDING KEY IS TZ-CODE
+                       INDEXED BY IX-ZONE.
+               10  TZ-CODE         PIC X(03).
+               10  TZ-LIBELLE      PIC X(20).
+               10  TZ-TEMPERATURE  PIC X(10).
+
+<span class="com">      *--- Ruptures de controle ---------------------------------------*</span>
+       01  WS-MAGASIN-COURANT      PIC X(05).
+       01  WS-ZONE-COURANTE        PIC X(03).
+
+<span class="com">      *--- Compteurs --------------------------------------------------*</span>
+       01  CPT-BONS                PIC 9(04) VALUE ZERO.
+       01  CPT-LIGNES-TOTAL        PIC 9(06) VALUE ZERO.
+       01  BON-LIGNES              PIC 9(04) VALUE ZERO.
+       01  BON-COLIS               PIC 9(07) VALUE ZERO.
+       01  BON-RUPTURES            PIC 9(04) VALUE ZERO.
+       01  ZONE-LIGNES             PIC 9(04) VALUE ZERO.
+       01  ZONE-COLIS              PIC 9(07) VALUE ZERO.
+
+<span class="com">      *--- Lignes d&#x27;edition -------------------------------------------*</span>
+       01  L-EGAL                  PIC X(80) VALUE ALL &quot;=&quot;.
+       01  L-TIRETS                PIC X(80) VALUE ALL &quot;-&quot;.
+       01  L-TITRE.
+           05  FILLER              PIC X(22) VALUE
+               &quot;BON DE PREPARATION N. &quot;.
+           05  L-T-NUMERO          PIC 9(04).
+           05  FILLER              PIC X(31) VALUE SPACES.
+           05  FILLER              PIC X(13) VALUE &quot;Livraison du &quot;.
+           05  L-T-DATE            PIC X(10).
+       01  L-MAGASIN.
+           05  FILLER              PIC X(10) VALUE &quot;Magasin : &quot;.
+           05  L-M-MAGASIN         PIC X(05).
+       01  L-ENTETE-COL.
+           05  FILLER              PIC X(40) VALUE
+               &quot;  FAIT  ARTICLE LIBELLE                 &quot;.
+           05  FILLER              PIC X(40) VALUE
+               &quot;        A PRELEVER   PRELEVE  COMMANDE&quot;.
+       01  L-ZONE.
+           05  FILLER              PIC X(07) VALUE &quot;ZONE : &quot;.
+           05  L-Z-CODE            PIC X(03).
+           05  FILLER              PIC X(03) VALUE &quot; - &quot;.
+           05  L-Z-LIBELLE         PIC X(20).
+           05  FILLER              PIC X(14) VALUE &quot; temperature &quot;.
+           05  L-Z-TEMPERATURE     PIC X(10).
+       01  L-DETAIL.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-CASE            PIC X(05).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-D-ARTICLE         PIC X(06).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-LIBELLE         PIC X(30).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-A-PRELEVER      PIC ZZ.ZZ9.
+           05  FILLER              PIC X(07) VALUE &quot; colis &quot;.
+           05  L-D-PRELEVE         PIC X(07).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-D-COMMANDE        PIC X(08).
+       01  L-RUPTURE.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  FILLER              PIC X(05) VALUE &quot;  -  &quot;.
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-R-ARTICLE         PIC X(06).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-R-LIBELLE         PIC X(30).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  FILLER              PIC X(22) VALUE
+               &quot;RUPTURE, NE PAS PREL. &quot;.
+           05  L-R-COMMANDE        PIC X(08).
+       01  L-PARTIEL.
+           05  FILLER              PIC X(16) VALUE SPACES.
+           05  FILLER              PIC X(27) VALUE
+               &quot;&gt; service partiel : demande&quot;.
+           05  L-P-DEMANDE         PIC ZZ.ZZ9.
+           05  FILLER              PIC X(06) VALUE &quot; colis&quot;.
+       01  L-TOTAL-ZONE.
+           05  FILLER              PIC X(16) VALUE SPACES.
+           05  FILLER              PIC X(13) VALUE &quot;Total zone : &quot;.
+           05  L-TZ-LIGNES         PIC ZZ9.
+           05  FILLER              PIC X(10) VALUE &quot; ligne(s) &quot;.
+           05  L-TZ-COLIS          PIC ZZ.ZZ9.
+           05  FILLER              PIC X(06) VALUE &quot; colis&quot;.
+       01  L-TOTAL-BON.
+           05  FILLER              PIC X(22) VALUE
+               &quot;TOTAL DU BON       :  &quot;.
+           05  L-TB-LIGNES         PIC ZZ9.
+           05  FILLER              PIC X(19) VALUE
+               &quot; ligne(s) a prelev.&quot;.
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-TB-COLIS          PIC ZZ.ZZ9.
+           05  FILLER              PIC X(06) VALUE &quot; colis&quot;.
+       01  L-TOTAL-RUPTURES.
+           05  FILLER              PIC X(22) VALUE
+               &quot;Lignes en rupture   : &quot;.
+           05  L-TR-RUPTURES       PIC ZZ9.
+           05  FILLER              PIC X(36) VALUE
+               &quot;  (a signaler au chef de quai)&quot;.
+       01  L-SIGNATURE.
+           05  FILLER              PIC X(40) VALUE
+               &quot;Preparateur : ______________  Debut : __&quot;.
+           05  FILLER              PIC X(40) VALUE
+               &quot;h__  Fin : __h__  Quai : ____&quot;.
+
+       <span class="div">PROCEDURE DIVISION</span>.
+<span class="com">      *================================================================*</span>
+       <span class="par">0000-PRINCIPAL.</span>
+           PERFORM 1000-INITIALISATION
+           PERFORM 2000-CHARGER-ARTICLES
+           SORT F-TRI
+                ON ASCENDING KEY PRP-MAGASIN
+                   ASCENDING KEY PRP-RAYON
+                   ASCENDING KEY PRP-ARTICLE
+                   ASCENDING KEY PRP-NUMERO
+                USING F-PREPA
+                OUTPUT PROCEDURE IS 3000-EDITER-BONS
+           CLOSE F-BONS
+           DISPLAY &quot;CSDBONS - bons edites      : &quot; CPT-BONS
+           DISPLAY &quot;CSDBONS - lignes traitees  : &quot; CPT-LIGNES-TOTAL
+           MOVE ZERO TO RETURN-CODE
+           STOP RUN
+           .
+
+       <span class="par">1000-INITIALISATION.</span>
+           ACCEPT WS-DATE-ENV FROM ENVIRONMENT &quot;CSD_DATE_TRAITEMENT&quot;
+           IF WS-DATE-ENV IS NUMERIC
+              MOVE WS-DATE-ENV TO WS-DATE-NUM
+           ELSE
+              ACCEPT WS-DATE-NUM FROM DATE YYYYMMDD
+              COMPUTE WS-DATE-NUM = FUNCTION DATE-OF-INTEGER
+                      (FUNCTION INTEGER-OF-DATE (WS-DATE-NUM) + 1)
+           END-IF
+           MOVE WS-DATE-NUM TO WS-DATE-ENV
+           STRING WS-DATE-ENV(7:2) &quot;/&quot; WS-DATE-ENV(5:2) &quot;/&quot;
+                  WS-DATE-ENV(1:4)
+                  DELIMITED BY SIZE INTO WS-DATE-EDITEE
+           MOVE WS-DATE-EDITEE TO L-T-DATE
+           OPEN OUTPUT F-BONS
+           IF FS-BONS NOT = &quot;00&quot;
+              DISPLAY &quot;CSDBONS - ERREUR ouverture BONS &quot; FS-BONS
+              MOVE 16 TO RETURN-CODE
+              STOP RUN
+           END-IF
+           .
+
+       <span class="par">2000-CHARGER-ARTICLES.</span>
+           OPEN INPUT F-ARTICLES
+           IF FS-ARTICLES NOT = &quot;00&quot;
+              DISPLAY &quot;CSDBONS - ERREUR ouverture ARTMAJ &quot; FS-ARTICLES
+              CLOSE F-BONS
+              MOVE 16 TO RETURN-CODE
+              STOP RUN
+           END-IF
+           PERFORM UNTIL FIN-ARTICLES
+              READ F-ARTICLES
+                 AT END
+                    SET FIN-ARTICLES TO TRUE
+                 NOT AT END
+                    IF WS-NB-ARTICLES &lt; 2000
+                       ADD 1 TO WS-NB-ARTICLES
+                       MOVE ART-CODE    TO TA-CODE    (WS-NB-ARTICLES)
+                       MOVE ART-LIBELLE TO TA-LIBELLE (WS-NB-ARTICLES)
+                    END-IF
+              END-READ
+           END-PERFORM
+           CLOSE F-ARTICLES
+           .
+
+<span class="com">      *================================================================*</span>
+<span class="com">      * Double rupture : magasin (un bon) puis zone (un bloc).         *</span>
+<span class="com">      *================================================================*</span>
+       <span class="par">3000-EDITER-BONS.</span>
+           PERFORM 3900-LIRE-TRI
+           PERFORM UNTIL FIN-TRI
+              MOVE PRP-MAGASIN TO WS-MAGASIN-COURANT
+              PERFORM 3100-DEBUT-BON
+              PERFORM UNTIL FIN-TRI
+                         OR PRP-MAGASIN NOT = WS-MAGASIN-COURANT
+                 MOVE PRP-RAYON TO WS-ZONE-COURANTE
+                 PERFORM 3200-DEBUT-ZONE
+                 PERFORM UNTIL FIN-TRI
+                            OR PRP-MAGASIN NOT = WS-MAGASIN-COURANT
+                            OR PRP-RAYON   NOT = WS-ZONE-COURANTE
+                    PERFORM 3300-EDITER-LIGNE
+                    PERFORM 3900-LIRE-TRI
+                 END-PERFORM
+                 PERFORM 3700-FIN-ZONE
+              END-PERFORM
+              PERFORM 3800-FIN-BON
+           END-PERFORM
+           .
+
+       <span class="par">3100-DEBUT-BON.</span>
+           ADD 1 TO CPT-BONS
+           MOVE ZERO TO BON-LIGNES BON-COLIS BON-RUPTURES
+           MOVE CPT-BONS           TO L-T-NUMERO
+           MOVE WS-MAGASIN-COURANT TO L-M-MAGASIN
+           WRITE S-LIGNE FROM L-EGAL
+           WRITE S-LIGNE FROM L-TITRE
+           WRITE S-LIGNE FROM L-MAGASIN
+           WRITE S-LIGNE FROM L-EGAL
+           WRITE S-LIGNE FROM L-ENTETE-COL
+           .
+
+       <span class="par">3200-DEBUT-ZONE.</span>
+           MOVE ZERO TO ZONE-LIGNES ZONE-COLIS
+           MOVE WS-ZONE-COURANTE TO L-Z-CODE
+           SEARCH ALL WS-ZONE
+              AT END
+                 MOVE &quot;Zone non referencee&quot; TO L-Z-LIBELLE
+                 MOVE &quot;?&quot;                   TO L-Z-TEMPERATURE
+              WHEN TZ-CODE (IX-ZONE) = WS-ZONE-COURANTE
+                 MOVE TZ-LIBELLE     (IX-ZONE) TO L-Z-LIBELLE
+                 MOVE TZ-TEMPERATURE (IX-ZONE) TO L-Z-TEMPERATURE
+           END-SEARCH
+           WRITE S-LIGNE FROM L-TIRETS
+           WRITE S-LIGNE FROM L-ZONE
+           .
+
+       <span class="par">3300-EDITER-LIGNE.</span>
+           ADD 1 TO CPT-LIGNES-TOTAL
+           SEARCH ALL WS-ARTICLE
+              AT END
+                 MOVE &quot;(libelle inconnu)&quot; TO L-D-LIBELLE L-R-LIBELLE
+              WHEN TA-CODE (IX-ART) = PRP-ARTICLE
+                 MOVE TA-LIBELLE (IX-ART) TO L-D-LIBELLE L-R-LIBELLE
+           END-SEARCH
+           IF PRP-QTE-SERVIE = ZERO
+              MOVE PRP-ARTICLE TO L-R-ARTICLE
+              MOVE PRP-NUMERO  TO L-R-COMMANDE
+              WRITE S-LIGNE FROM L-RUPTURE
+              ADD 1 TO BON-RUPTURES
+           ELSE
+              MOVE &quot;[   ]&quot;        TO L-D-CASE
+              MOVE PRP-ARTICLE    TO L-D-ARTICLE
+              MOVE PRP-QTE-SERVIE TO L-D-A-PRELEVER
+              MOVE &quot;_______&quot;      TO L-D-PRELEVE
+              MOVE PRP-NUMERO     TO L-D-COMMANDE
+              WRITE S-LIGNE FROM L-DETAIL
+              IF PRP-STATUT = &quot;P&quot;
+                 MOVE PRP-QTE-DEMANDEE TO L-P-DEMANDE
+                 WRITE S-LIGNE FROM L-PARTIEL
+              END-IF
+              ADD 1              TO ZONE-LIGNES BON-LIGNES
+              ADD PRP-QTE-SERVIE TO ZONE-COLIS  BON-COLIS
+           END-IF
+           .
+
+       <span class="par">3700-FIN-ZONE.</span>
+           MOVE ZONE-LIGNES TO L-TZ-LIGNES
+           MOVE ZONE-COLIS  TO L-TZ-COLIS
+           WRITE S-LIGNE FROM L-TOTAL-ZONE
+           .
+
+       <span class="par">3800-FIN-BON.</span>
+           WRITE S-LIGNE FROM L-EGAL
+           MOVE BON-LIGNES TO L-TB-LIGNES
+           MOVE BON-COLIS  TO L-TB-COLIS
+           WRITE S-LIGNE FROM L-TOTAL-BON
+           IF BON-RUPTURES &gt; ZERO
+              MOVE BON-RUPTURES TO L-TR-RUPTURES
+              WRITE S-LIGNE FROM L-TOTAL-RUPTURES
+           END-IF
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-SIGNATURE
+           WRITE S-LIGNE FROM L-EGAL
+<span class="com">      *    deux lignes blanches entre deux bons (un bon par page</span>
+<span class="com">      *    a l&#x27;impression, via le parametrage de l&#x27;imprimante)</span>
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE
+           .
+
+       <span class="par">3900-LIRE-TRI.</span>
+           RETURN F-TRI
+              AT END SET FIN-TRI TO TRUE
+           END-RETURN
+           .</code></pre></div><div class="panneau" id="code-2" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
 <span class="com">      * PROGRAMME  : CSDEXPRT                                          *</span>
 <span class="com">      * OBJET      : Export du fichier articles (format fixe COBOL)    *</span>
 <span class="com">      *              en CSV (separateur ;) pour l&#x27;ouvrir a d&#x27;autres    *</span>
@@ -765,7 +1140,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
                   INTO S-CSV WITH POINTER WS-PTR
            END-STRING
            WRITE S-CSV
-           .</code></pre></div><div class="panneau" id="code-2" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+           .</code></pre></div><div class="panneau" id="code-3" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * ARTICLE.cpy - Fiche article (stock plateforme produits frais)  *</span>
 <span class="com">      * Longueur : 60 caracteres, format fixe                          *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
@@ -780,7 +1155,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      *        seuil de reapprovisionnement en colis</span>
            05  ART-PRIX            PIC 9(04)V99.
 <span class="com">      *        prix de cession HT d&#x27;un colis</span>
-           05  FILLER              PIC X(03).</code></pre></div><div class="panneau" id="code-3" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+           05  FILLER              PIC X(03).</code></pre></div><div class="panneau" id="code-4" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * COMMANDE.cpy - Ligne de commande magasin                       *</span>
 <span class="com">      * Longueur : 40 caracteres, format fixe                          *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
@@ -791,7 +1166,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            05  CMD-ARTICLE         PIC X(06).
            05  CMD-QTE             PIC X(05).
 <span class="com">      *        quantite en colis (controlee numerique a la lecture)</span>
-           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-4" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-5" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * PREPA.cpy - Ligne de preparation envoyee a l&#x27;entrepot          *</span>
 <span class="com">      * (interface vers le WMS / trieur). Longueur : 50 caracteres     *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
@@ -804,33 +1179,55 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            05  PRP-STATUT          PIC X(01).
 <span class="com">      *        C = complet   P = partiel   R = rupture (rien servi)</span>
            05  PRP-MONTANT         PIC 9(07)V99.
-           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-5" data-groupe="code"><pre><code>#!/usr/bin/env bash
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-6" data-groupe="code"><pre><code>#!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# run.sh - Chaine batch de nuit CSD (equivalent d&#x27;un JCL a deux etapes)
+# run.sh - Chaine batch de nuit CSD (equivalent d&#x27;un JCL a trois etapes)
 #   ETAPE 1 : CSDPREP   controle des commandes, reservation du stock,
 #                       lignes de preparation, compte rendu
-#   ETAPE 2 : CSDEXPRT  export CSV du stock mis a jour
-# Usage : ./run.sh [AAAAMMJJ]   (date de livraison traitee, defaut 20261206)
+#   ETAPE 2 : CSDBONS   bons de preparation pour les operateurs
+#   ETAPE 3 : CSDEXPRT  export CSV du stock mis a jour
+#
+# Usage : ./run.sh [AAAAMMJJ]            avec GnuCOBOL (par defaut)
+#         COBOL=iscobol ./run.sh [AAAAMMJJ]  avec isCOBOL (Veryant, JVM)
+# La date est celle des livraisons traitees (defaut 20261206).
 # ---------------------------------------------------------------------------
 set -u
 cd &quot;$(dirname &quot;$0&quot;)&quot;
 
+COBOL=&quot;${COBOL:-gnucobol}&quot;
 export CSD_DATE_TRAITEMENT=&quot;${1:-20261206}&quot;
 mkdir -p out
 
-# Affectation des fichiers logiques (le role des cartes DD dans un JCL)
-export DD_ARTICLES=data/ARTICLES.DAT
-export DD_COMMANDES=data/COMMANDES.DAT
-export DD_ARTMAJ=out/ARTICLES-MAJ.DAT
-export DD_PREPA=out/PREPA.DAT
-export DD_REJETS=out/REJETS.DAT
-export DD_RAPPORT=out/RAPPORT.TXT
-export DD_STOCKCSV=out/STOCK.csv
+# Affectation des fichiers logiques (le role des cartes DD dans un JCL).
+# Le nom de la variable est le nom de l&#x27;ASSIGN TO du programme :
+#  - GnuCOBOL lit directement ces variables d&#x27;environnement ;
+#  - isCOBOL les lit avec iscobol.file.env_naming=true (iscobol.properties).
+export ARTICLES=data/ARTICLES.DAT
+export COMMANDES=data/COMMANDES.DAT
+export ARTMAJ=out/ARTICLES-MAJ.DAT
+export PREPA=out/PREPA.DAT
+export REJETS=out/REJETS.DAT
+export RAPPORT=out/RAPPORT.TXT
+export BONS=out/BONS.TXT
+export STOCKCSV=out/STOCK.csv
 
-[ -x bin/csdprep ] &amp;&amp; [ -x bin/csdexprt ] || make -s build
+case &quot;$COBOL&quot; in
+  gnucobol)
+    [ -x bin/csdprep ] &amp;&amp; [ -x bin/csdbons ] &amp;&amp; [ -x bin/csdexprt ] || make -s build
+    lancer() { &quot;./bin/$(echo &quot;$1&quot; | tr &#x27;A-Z&#x27; &#x27;a-z&#x27;)&quot;; }
+    ;;
+  iscobol)
+    [ -f bin/iscobol/CSDPREP.class ] || make -s build-iscobol
+    # -c : fichier de configuration isCOBOL (proprietes)
+    lancer() { CLASSPATH=&quot;bin/iscobol${CLASSPATH:+:$CLASSPATH}&quot; \
+               iscrun -c iscobol.properties &quot;$1&quot;; }
+    ;;
+  *)
+    echo &quot;COBOL inconnu : $COBOL (gnucobol ou iscobol)&quot; &gt;&amp;2; exit 16 ;;
+esac
 
-echo &quot;=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT) ===&quot;
-./bin/csdprep
+echo &quot;=== ETAPE 1 : CSDPREP (date de livraison $CSD_DATE_TRAITEMENT, $COBOL) ===&quot;
+lancer CSDPREP
 rc=$?
 echo &quot;=== ETAPE 1 terminee, code retour $rc ===&quot;
 # RC 0 = OK, 4 = OK avec rejets (avertissement), au-dela = arret de la chaine
@@ -839,16 +1236,140 @@ if [ &quot;$rc&quot; -gt 4 ]; then
   exit &quot;$rc&quot;
 fi
 
-echo &quot;=== ETAPE 2 : CSDEXPRT ===&quot;
-./bin/csdexprt || { echo &quot;Chaine arretee : CSDEXPRT en erreur&quot; &gt;&amp;2; exit 16; }
+echo &quot;=== ETAPE 2 : CSDBONS ===&quot;
+lancer CSDBONS || { echo &quot;Chaine arretee : CSDBONS en erreur&quot; &gt;&amp;2; exit 16; }
+
+echo &quot;=== ETAPE 3 : CSDEXPRT ===&quot;
+lancer CSDEXPRT || { echo &quot;Chaine arretee : CSDEXPRT en erreur&quot; &gt;&amp;2; exit 16; }
 
 echo &quot;=== Chaine terminee. Resultats dans out/ ===&quot;
-exit &quot;$rc&quot;</code></pre></div>
+exit &quot;$rc&quot;</code></pre></div><div class="panneau" id="code-7" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+# Configuration isCOBOL de la demo (passee a iscrun par l&#x27;option -c)
+# ---------------------------------------------------------------------------
+# Les noms des ASSIGN TO (&quot;ARTICLES&quot;, &quot;PREPA&quot;...) sont cherches dans les
+# proprietes iscobol.&lt;nom en minuscules&gt; puis dans l&#x27;environnement.
+iscobol.file.env_naming=true
+
+# Valeurs par defaut, surchargees par les variables exportees par run.sh
+iscobol.articles=data/ARTICLES.DAT
+iscobol.commandes=data/COMMANDES.DAT
+iscobol.artmaj=out/ARTICLES-MAJ.DAT
+iscobol.prepa=out/PREPA.DAT
+iscobol.rejets=out/REJETS.DAT
+iscobol.rapport=out/RAPPORT.TXT
+iscobol.bons=out/BONS.TXT
+iscobol.stockcsv=out/STOCK.csv
+
+# Date des livraisons traitees, lue par ACCEPT ... FROM ENVIRONMENT
+iscobol.csd_date_traitement=20261206</code></pre></div>
 </section>
 
 <section>
   <h2>Les sorties d'exécution</h2>
-  <div class="onglets"><button class="onglet actif" data-groupe="sortie" data-cible="sortie-0">RAPPORT.TXT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-1">REJETS.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-2">PREPA.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-3">STOCK.csv</button><button class="onglet" data-groupe="sortie" data-cible="sortie-4">COMMANDES.DAT (entree)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-5">ARTICLES.DAT (entree)</button></div><div class="panneau actif" id="sortie-0" data-groupe="sortie"><pre><code>================================================================================
+  <div class="onglets"><button class="onglet actif" data-groupe="sortie" data-cible="sortie-0">BONS.TXT (opérateurs)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-1">RAPPORT.TXT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-2">REJETS.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-3">PREPA.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-4">STOCK.csv</button><button class="onglet" data-groupe="sortie" data-cible="sortie-5">COMMANDES.DAT (entree)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-6">ARTICLES.DAT (entree)</button></div><div class="panneau actif" id="sortie-0" data-groupe="sortie"><pre><code>================================================================================
+BON DE PREPARATION N. 0001                               Livraison du 06/12/2026
+Magasin : MAG01
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+  [   ] 300050  Diots de Savoie 6x400g               8 colis _______  C0000101
+  [   ] 300120  Jambon cru Savoie 1kg x2             3 colis _______  C0000104
+                Total zone :   2 ligne(s)     11 colis
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100101  Pommes Savoie IGP 6kg               20 colis _______  C0000101
+                Total zone :   1 ligne(s)     20 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200110  Reblochon Savoie AOP x6             10 colis _______  C0000101
+  [   ] 200220  Tomme Savoie IGP 1,5kg x4           15 colis _______  C0000104
+                Total zone :   2 ligne(s)     25 colis
+================================================================================
+TOTAL DU BON       :    5 ligne(s) a prelev.     56 colis
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
+================================================================================
+BON DE PREPARATION N. 0002                               Livraison du 06/12/2026
+Magasin : MAG02
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100205  Salade batavia x12                  20 colis _______  C0000102
+                Total zone :   1 ligne(s)     20 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200220  Tomme Savoie IGP 1,5kg x4           10 colis _______  C0000102
+                &gt; service partiel : demande    15 colis
+                Total zone :   1 ligne(s)     10 colis
+--------------------------------------------------------------------------------
+ZONE : TRA - Traiteur             temperature  0 a 3 C
+  [   ] 500030  Tartiflette 2kg x2                  12 colis _______  C0000102
+                Total zone :   1 ligne(s)     12 colis
+================================================================================
+TOTAL DU BON       :    3 ligne(s) a prelev.     42 colis
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
+================================================================================
+BON DE PREPARATION N. 0003                               Livraison du 06/12/2026
+Magasin : MAG03
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : BOU - Boucherie            temperature  0 a 2 C
+  [   ] 400010  Boeuf hache 5% 10x250g              40 colis _______  C0000103
+                Total zone :   1 ligne(s)     40 colis
+--------------------------------------------------------------------------------
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+  [   ] 300050  Diots de Savoie 6x400g               7 colis _______  C0000103
+                &gt; service partiel : demande    10 colis
+                Total zone :   1 ligne(s)      7 colis
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100101  Pommes Savoie IGP 6kg               60 colis _______  C0000103
+                Total zone :   1 ligne(s)     60 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200315  Yaourt nature 4x125g x12           150 colis _______  C0000103
+                Total zone :   1 ligne(s)    150 colis
+================================================================================
+TOTAL DU BON       :    4 ligne(s) a prelev.    257 colis
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================
+
+
+================================================================================
+BON DE PREPARATION N. 0004                               Livraison du 06/12/2026
+Magasin : MAG04
+================================================================================
+  FAIT  ARTICLE LIBELLE                         A PRELEVER   PRELEVE  COMMANDE
+--------------------------------------------------------------------------------
+ZONE : CHA - Charcuterie          temperature  0 a 4 C
+    -   300050  Diots de Savoie 6x400g          RUPTURE, NE PAS PREL. C0000105
+                Total zone :   0 ligne(s)      0 colis
+--------------------------------------------------------------------------------
+ZONE : FRU - Fruits et legumes    temperature  4 a 6 C
+  [   ] 100205  Salade batavia x12                  10 colis _______  C0000105
+                &gt; service partiel : demande    15 colis
+                Total zone :   1 ligne(s)     10 colis
+--------------------------------------------------------------------------------
+ZONE : LAI - Cremerie             temperature  2 a 4 C
+  [   ] 200110  Reblochon Savoie AOP x6             40 colis _______  C0000105
+                Total zone :   1 ligne(s)     40 colis
+================================================================================
+TOTAL DU BON       :    2 ligne(s) a prelev.     50 colis
+Lignes en rupture   :   1  (a signaler au chef de quai)
+
+Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
+================================================================================</code></pre></div><div class="panneau" id="sortie-1" data-groupe="sortie"><pre><code>================================================================================
 CSD - PREPARATION DES LIVRAISONS DU 06/12/2026                 PROGRAMME CSDPREP
 ================================================================================
 
@@ -914,10 +1435,10 @@ ARTICLES A REAPPROVISIONNER (stock &lt; seuil)
   300050 Diots de Savoie 6x400g         CHA        0       10       20
   400010 Boeuf hache 5% 10x250g         BOU        0       25       50
   500030 Tartiflette 2kg x2             TRA        6       10       14
-================================================================================</code></pre></div><div class="panneau" id="sortie-1" data-groupe="sortie"><pre><code>C0000102MAG022026120699999900005        E05 Article inconnu
+================================================================================</code></pre></div><div class="panneau" id="sortie-2" data-groupe="sortie"><pre><code>C0000102MAG022026120699999900005        E05 Article inconnu
 C0000106MAG022026120510010100005        E04 Date de livraison hors traitement
 C0000107MAG032026120650003000000        E03 Quantite nulle
-C0000105MAG042026120630012000A10        E02 Quantite non numerique</code></pre></div><div class="panneau" id="sortie-2" data-groupe="sortie"><pre><code>MAG01C0000101100101FRU0002000020C000029000
+C0000105MAG042026120630012000A10        E02 Quantite non numerique</code></pre></div><div class="panneau" id="sortie-3" data-groupe="sortie"><pre><code>MAG01C0000101100101FRU0002000020C000029000
 MAG01C0000101200110LAI0001000010C000043200
 MAG01C0000101300050CHA0000800008C000024600
 MAG01C0000104200220LAI0001500015C000077400
@@ -931,7 +1452,7 @@ MAG03C0000103300050CHA0001000007P000021525
 MAG03C0000103400010BOU0004000040C000110000
 MAG04C0000105100205FRU0001500010P000009800
 MAG04C0000105200110LAI0004000040C000172800
-MAG04C0000105300050CHA0000400000R000000000</code></pre></div><div class="panneau" id="sortie-3" data-groupe="sortie"><pre><code>code;libelle;rayon;stock;seuil;prix_ht;alerte
+MAG04C0000105300050CHA0000400000R000000000</code></pre></div><div class="panneau" id="sortie-4" data-groupe="sortie"><pre><code>code;libelle;rayon;stock;seuil;prix_ht;alerte
 100101;Pommes Savoie IGP 6kg;FRU;40;40;14.50;non
 100205;Salade batavia x12;FRU;0;50;9.80;oui
 200110;Reblochon Savoie AOP x6;LAI;10;20;43.20;oui
@@ -940,7 +1461,7 @@ MAG04C0000105300050CHA0000400000R000000000</code></pre></div><div class="panneau
 300050;Diots de Savoie 6x400g;CHA;0;10;30.75;oui
 300120;Jambon cru Savoie 1kg x2;CHA;7;5;46.90;non
 400010;Boeuf hache 5% 10x250g;BOU;0;25;27.50;oui
-500030;Tartiflette 2kg x2;TRA;6;10;22.40;oui</code></pre></div><div class="panneau" id="sortie-4" data-groupe="sortie"><pre><code>C0000101MAG012026120610010100020        
+500030;Tartiflette 2kg x2;TRA;6;10;22.40;oui</code></pre></div><div class="panneau" id="sortie-5" data-groupe="sortie"><pre><code>C0000101MAG012026120610010100020        
 C0000101MAG012026120620011000010        
 C0000101MAG012026120630005000008        
 C0000102MAG022026120610020500020        
@@ -958,7 +1479,7 @@ C0000105MAG042026120620011000040
 C0000105MAG042026120630005000004        
 C0000105MAG042026120630012000A10        
 C0000106MAG022026120510010100005        
-C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" id="sortie-5" data-groupe="sortie"><pre><code>100101Pommes Savoie IGP 6kg         FRU000120000040001450   
+C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" id="sortie-6" data-groupe="sortie"><pre><code>100101Pommes Savoie IGP 6kg         FRU000120000040001450   
 100205Salade batavia x12            FRU000030000050000980   
 200110Reblochon Savoie AOP x6       LAI000060000020004320   
 200220Tomme Savoie IGP 1,5kg x4     LAI000025000030005160   
@@ -973,17 +1494,22 @@ C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" 
   <h2>Pistes d'évolution</h2>
   <ul>
     <li><b>Priorité entre magasins</b> : aujourd'hui le stock est servi dans l'ordre du tri. Une rupture pourrait être répartie au prorata des demandes : c'est une règle à définir avec le métier.</li>
+    <li><b>Parcours de prélèvement</b> : suivre l'ordre réel des allées et des emplacements, ou éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.</li>
     <li><b>Produits frais</b> : gestion des lots et des DLC (premier périmé, premier sorti).</li>
-    <li><b>Modernisation progressive</b> : l'export CSV ouvre déjà les données sans toucher au batch. Ensuite, une base relationnelle partagée, puis des écrans web au-dessus, avec les tests de non-régression comme filet de sécurité.</li>
+    <li><b>Modernisation progressive avec isCOBOL</b> : l'export CSV ouvre déjà les données sans toucher au batch. isCOBOL permet ensuite le SQL embarqué (JDBC) vers une base relationnelle, l'appel de classes Java depuis le COBOL et des écrans graphiques ou web, avec les tests de non-régression comme filet de sécurité.</li>
   </ul>
 </section>
 
 <section>
   <h2>Lancer la démo</h2>
 <pre><code>sudo apt install gnucobol   # ou : brew install gnucobol
-make build                  # compile les deux programmes
+make build                  # compile les trois programmes
 ./run.sh                    # lance la chaîne batch
-make test                   # tests de non-régression</code></pre>
+make test                   # tests de non-régression
+
+# Avec isCOBOL (Veryant)
+make build-iscobol          # iscc : classes Java
+COBOL=iscobol ./run.sh      # iscrun -c iscobol.properties ...</code></pre>
 </section>
 
 </main>
