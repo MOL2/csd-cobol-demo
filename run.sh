@@ -6,9 +6,11 @@
 #   ETAPE 2 : CSDBONS   bons de preparation pour les operateurs
 #   ETAPE 3 : CSDEXPRT  export CSV du stock mis a jour
 #
-# Usage : ./run.sh [AAAAMMJJ]                 isCOBOL (iscrun)
-#         COBOL=gnucobol ./run.sh [AAAAMMJJ]  repli gratuit sans licence
-# La date est celle des livraisons traitees (defaut 20261206).
+# Usage : ./run.sh [AAAAMMJJ]
+#   isCOBOL si iscrun est installe (licence Veryant), sinon GnuCOBOL.
+#   Forcer avec COBOL=iscobol ou COBOL=gnucobol.
+# La date est celle des livraisons traitees (defaut 20261206). Elle est
+# transmise aux programmes par une carte parametre (fichier PARAM).
 # ---------------------------------------------------------------------------
 set -u
 cd "$(dirname "$0")"

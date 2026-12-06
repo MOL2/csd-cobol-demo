@@ -15,7 +15,7 @@
       * SORTIE     : BONS   (bons de preparation a imprimer)           *
       * AUTEUR     : Maulde Regnier                                    *
       * COMPILATION: iscc -sp=copy src/CSDBONS.cbl (isCOBOL)           *
-      *              cobc -x -I copy src/CSDBONS.cbl (GnuCOBOL)        *
+      *              cobc -x -std=cobol85 -I copy src/CSDBONS.cbl      *
       * CODE RETOUR: 0 = OK, 16 = erreur fichier                       *
       *================================================================*
        IDENTIFICATION DIVISION.
@@ -37,6 +37,12 @@
            SELECT F-BONS     ASSIGN TO "BONS"
                   ORGANIZATION IS LINE SEQUENTIAL
                   FILE STATUS IS FS-BONS.
+           SELECT OPTIONAL F-PARAM ASSIGN TO "PARAM"
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-PARAM.
+           SELECT F-CODERET  ASSIGN TO "CODERET"
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-CODERET.
            SELECT F-TRI      ASSIGN TO "SORTWK".
 
        DATA DIVISION.
@@ -51,6 +57,12 @@
        FD  F-BONS.
        01  S-LIGNE                 PIC X(80).
 
+      *    carte parametre : date de traitement AAAAMMJJ (facultative)
+       FD  F-PARAM.
+       01  E-PARAM                 PIC X(08).
+      *    code retour de l'etape, lu par le script de chaine
+       FD  F-CODERET.
+       01  S-CODERET               PIC 9(02).
        SD  F-TRI.
        01  T-PREPA.
            COPY PREPA.
@@ -59,6 +71,9 @@
        01  FS-ARTICLES             PIC XX.
        01  FS-PREPA                PIC XX.
        01  FS-BONS                 PIC XX.
+       01  FS-PARAM                PIC XX.
+       01  FS-CODERET              PIC XX.
+       01  WS-CODE-RETOUR          PIC 9(02) VALUE ZERO.
 
        01  WS-FIN-ARTICLES         PIC X VALUE "N".
            88  FIN-ARTICLES              VALUE "O".
@@ -67,6 +82,7 @@
 
        01  WS-DATE-ENV             PIC X(08).
        01  WS-DATE-NUM             PIC 9(08).
+       01  WS-DATE-COURTE          PIC 9(06).
        01  WS-DATE-EDITEE          PIC X(10).
 
       *--- Table des articles (libelles) ------------------------------*
@@ -210,16 +226,19 @@
            CLOSE F-BONS
            DISPLAY "CSDBONS - bons edites      : " CPT-BONS
            DISPLAY "CSDBONS - lignes traitees  : " CPT-LIGNES-TOTAL
-           MOVE ZERO TO RETURN-CODE
+           MOVE ZERO TO WS-CODE-RETOUR
+           PERFORM 9990-ECRIRE-CODE-RETOUR
            STOP RUN
            .
 
        1000-INITIALISATION.
-           ACCEPT WS-DATE-ENV FROM ENVIRONMENT "CSD_DATE_TRAITEMENT"
+           PERFORM 1050-LIRE-PARAM
            IF WS-DATE-ENV IS NUMERIC
               MOVE WS-DATE-ENV TO WS-DATE-NUM
            ELSE
-              ACCEPT WS-DATE-NUM FROM DATE YYYYMMDD
+              ACCEPT WS-DATE-COURTE FROM DATE
+      *       DATE donne AAMMJJ en COBOL 85 : on ajoute le siecle
+              COMPUTE WS-DATE-NUM = 20000000 + WS-DATE-COURTE
               COMPUTE WS-DATE-NUM = FUNCTION DATE-OF-INTEGER
                       (FUNCTION INTEGER-OF-DATE (WS-DATE-NUM) + 1)
            END-IF
@@ -231,8 +250,25 @@
            OPEN OUTPUT F-BONS
            IF FS-BONS NOT = "00"
               DISPLAY "CSDBONS - ERREUR ouverture BONS " FS-BONS
-              MOVE 16 TO RETURN-CODE
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9990-ECRIRE-CODE-RETOUR
               STOP RUN
+           END-IF
+           .
+
+      *----------------------------------------------------------------*
+      * Lecture de la carte parametre (date de traitement). Fichier    *
+      * OPTIONAL : s'il est absent ou vide, la date reste a blanc.     *
+      *----------------------------------------------------------------*
+       1050-LIRE-PARAM.
+           MOVE SPACES TO WS-DATE-ENV
+           OPEN INPUT F-PARAM
+           IF FS-PARAM = "00"
+              READ F-PARAM
+                 AT END MOVE SPACES TO E-PARAM
+              END-READ
+              MOVE E-PARAM TO WS-DATE-ENV
+              CLOSE F-PARAM
            END-IF
            .
 
@@ -241,7 +277,8 @@
            IF FS-ARTICLES NOT = "00"
               DISPLAY "CSDBONS - ERREUR ouverture ARTMAJ " FS-ARTICLES
               CLOSE F-BONS
-              MOVE 16 TO RETURN-CODE
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9990-ECRIRE-CODE-RETOUR
               STOP RUN
            END-IF
            PERFORM UNTIL FIN-ARTICLES
@@ -369,4 +406,17 @@
            RETURN F-TRI
               AT END SET FIN-TRI TO TRUE
            END-RETURN
+           .
+
+      *----------------------------------------------------------------*
+      * Code retour de l'etape (0, 4 ou 16) ecrit dans CODERET : le    *
+      * script de chaine le lit, sans registre propre a un compilateur.*
+      *----------------------------------------------------------------*
+       9990-ECRIRE-CODE-RETOUR.
+           OPEN OUTPUT F-CODERET
+           IF FS-CODERET = "00"
+              MOVE WS-CODE-RETOUR TO S-CODERET
+              WRITE S-CODERET
+              CLOSE F-CODERET
+           END-IF
            .

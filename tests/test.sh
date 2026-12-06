@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests de non-regression : on rejoue la chaine sur les donnees d'exemple
 # et on compare chaque sortie a la sortie de reference (tests/attendu).
-# Compilateur : isCOBOL par defaut, COBOL=gnucobol pour le repli gratuit.
+# Compilateur : isCOBOL s'il est installe, sinon GnuCOBOL (voir scripts/cobol.sh).
 set -u
 cd "$(dirname "$0")/.."
 . scripts/cobol.sh
@@ -34,6 +34,16 @@ ARTICLES=data/ARTICLES.DAT CSD_DATE_TRAITEMENT=20261207 lancer CSDPREP > /dev/nu
 n=$(grep -c " E04 " "$tmp/r"); t=$(grep -c . data/COMMANDES.DAT)
 # les lignes en erreur de quantite sont rejetees avant le controle de date
 [ "$n" = "$((t-2))" ]; check $? "$n lignes rejetees E04 sur $t"
+
+echo "Test 5 : les sources sont du COBOL 85 standard"
+if command -v cobc > /dev/null; then
+  for p in CSDPREP CSDBONS CSDEXPRT; do
+    cobc -fsyntax-only -std=cobol85 -I copy "src/$p.cbl" > /dev/null 2>&1
+    check $? "$p compile avec cobc -std=cobol85"
+  done
+else
+  echo "  --   cobc absent, controle COBOL 85 non fait"
+fi
 
 rm -rf "$tmp"
 echo "Resultat : $ok OK, $ko KO"
