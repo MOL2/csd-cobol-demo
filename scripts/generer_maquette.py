@@ -13,7 +13,8 @@ ZONES = {
 }
 MOTIFS = {"E01": "Magasin non renseigné", "E02": "Quantité non numérique",
           "E03": "Quantité nulle", "E04": "Date de livraison hors traitement",
-          "E05": "Article inconnu"}
+          "E05": "Article inconnu", "E06": "Magasin inconnu",
+          "E07": "Ligne en double (déjà servie)"}
 
 def lignes(chemin):
     return [l.rstrip("\n") for l in (RACINE / chemin).read_text(encoding="utf-8").splitlines() if l.strip()]

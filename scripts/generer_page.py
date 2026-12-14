@@ -36,6 +36,7 @@ ONGLETS_CODE = [
     ("ARTICLE.cpy", "copy/ARTICLE.cpy", "cobol"),
     ("COMMANDE.cpy", "copy/COMMANDE.cpy", "cobol"),
     ("PREPA.cpy", "copy/PREPA.cpy", "cobol"),
+    ("MAGASIN.cpy", "copy/MAGASIN.cpy", "cobol"),
     ("run.sh", "run.sh", ""),
     ("ecran.sh", "ecran.sh", ""),
     ("cobol.sh", "scripts/cobol.sh", ""),
@@ -50,6 +51,7 @@ ONGLETS_SORTIES = [
     ("STOCK.csv", "tests/attendu/STOCK.csv"),
     ("COMMANDES.DAT (entree)", "data/COMMANDES.DAT"),
     ("ARTICLES.DAT (entree)", "data/ARTICLES.DAT"),
+    ("MAGASINS.DAT (entree)", "data/MAGASINS.DAT"),
 ]
 
 def onglets(groupe, items):
@@ -152,7 +154,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
     <tr><td><code class="inline">SCREEN SECTION</code>, <code class="inline">ACCEPT</code> / <code class="inline">DISPLAY</code></td><td>Écran de consultation du stock : textes fixes, zones affichées et un seul champ saisi, dans une boucle de dialogue.</td></tr>
     <tr><td>Fichier indexé, lecture par clé</td><td><code class="inline">READ ... KEY IS</code> pour un article, <code class="inline">START</code> puis <code class="inline">READ NEXT</code> pour le suivant : l'accès qu'aurait un écran sur des fichiers c-tree.</td></tr>
-    <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
+    <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E07).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. Chaque étape l'écrit dans un fichier lu par le script : la chaîne s'arrête au-delà de 4.</td></tr>
     <tr><td>Carte paramètre</td><td>La date de traitement arrive par un fichier <code class="inline">OPTIONAL</code>, comme une carte SYSIN, sans variable d'environnement.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>

@@ -18,6 +18,7 @@ Chaque soir, les magasins envoient leurs commandes pour une livraison le lendema
 
 ```
 COMMANDES.DAT ─┐
+MAGASINS.DAT ──┤
                ├─> CSDPREP ──> PREPA.DAT ──> CSDBONS ──> BONS.TXT (opérateurs)
 ARTICLES.DAT ──┘      │
                       ├──> RAPPORT.TXT, REJETS.DAT
@@ -32,12 +33,13 @@ ARTICLES.DAT ──┘      │
 copy/ARTICLE.cpy     fiche article (60 car.)  : code, libellé, rayon, stock, seuil, prix
 copy/COMMANDE.cpy    ligne de commande (40 car.) : n°, magasin, date, article, quantité
 copy/PREPA.cpy       ligne de préparation (50 car.) vers l'entrepôt
+copy/MAGASIN.cpy     référentiel magasins (30 car.) : code, nom
 src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte rendu
 src/CSDBONS.cbl      étape 2 : bons de préparation pour les opérateurs
 src/CSDEXPRT.cbl     étape 3 : export CSV du stock mis à jour
 src/CSDCHARG.cbl     étape 4 : chargement du stock dans un fichier indexé (clé = code article)
 src/CSDSTOCK.cbl     écran texte de consultation du stock (SCREEN SECTION, ACCEPT / DISPLAY)
-data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
+data/                données d'exemple (9 articles savoyards, 4 magasins, 19 lignes de commande)
 run.sh               la chaîne batch (l'équivalent d'un JCL à quatre étapes)
 ecran.sh             lance l'écran de consultation du stock
 iscobol.properties   configuration isCOBOL passée à iscrun (-c)
@@ -201,6 +203,23 @@ Ces exemples illustrent les pistes de modernisation propres à isCOBOL. Ils ne s
 | E03 | Quantité nulle |
 | E04 | Date de livraison différente de la date traitée |
 | E05 | Article inconnu |
+| E06 | Magasin absent du référentiel `MAGASINS.DAT` |
+| E07 | Ligne en double : même magasin, commande et article qu'une ligne déjà servie |
+
+Le premier contrôle en erreur donne le motif. Les codes et libellés sont dans une seule table (`WS-MOTIFS`) : chaque contrôle choisit un numéro de motif, puis l'écriture du rejet et le comptage sont faits au même endroit. Le magasin est cherché une fois par magasin, à la rupture (`3100-DEBUT-MAGASIN`). Pour les doublons, le tri `WITH DUPLICATES IN ORDER` garde l'ordre de réception : la première ligne reçue est servie, la suivante est rejetée en E07, et le stock n'est réservé qu'une fois.
+
+Un fichier de commandes vide n'est pas une erreur technique, mais ce n'est pas normal non plus (envoi d'un magasin perdu, transfert raté). `CSDPREP` rend alors le code retour 4 et écrit une alerte dans le compte rendu, au lieu de finir en 0 sans rien dire.
+
+### Que deviennent les rejets
+
+`REJETS.DAT` garde la ligne de commande d'origine sur ses 40 premiers caractères, suivie du code et du libellé du motif :
+
+```
+C0000102MAG022026120699999900005        E05 Article inconnu
+└────────── ligne d'origine (40) ──────┘└code┘└── libellé ──┘
+```
+
+Le compte rendu donne le nombre de lignes par motif. Le matin, l'administration des ventes corrige les lignes avec les magasins (code article, quantité, magasin), puis renvoie les 40 premiers caractères corrigés dans le fichier de commandes du soir suivant (`cut -c1-40 REJETS.DAT`). Les contrôles s'appliquent de nouveau : une ligne mal corrigée revient en rejet.
 
 Statuts de préparation : **C** complet, **P** partiel (on sert le stock restant), **R** rupture (rien servi).
 

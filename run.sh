@@ -25,6 +25,7 @@ mkdir -p out
 # Chaque variable porte le nom de l'ASSIGN TO du programme : isCOBOL la lit
 # grace a iscobol.file.env_naming=true (iscobol.properties).
 export ARTICLES=data/ARTICLES.DAT
+export MAGASINS=data/MAGASINS.DAT
 export COMMANDES=data/COMMANDES.DAT
 export ARTMAJ=out/ARTICLES-MAJ.DAT
 export PREPA=out/PREPA.DAT

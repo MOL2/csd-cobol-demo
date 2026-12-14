@@ -17,7 +17,7 @@ for f in RAPPORT.TXT BONS.TXT PREPA.DAT REJETS.DAT ARTICLES-MAJ.DAT STOCK.csv; d
 done
 
 tmp=$(mktemp -d)
-export CSD_DATE_TRAITEMENT=20261206 COMMANDES=data/COMMANDES.DAT
+export CSD_DATE_TRAITEMENT=20261206 COMMANDES=data/COMMANDES.DAT MAGASINS=data/MAGASINS.DAT
 export ARTMAJ=$tmp/a PREPA=$tmp/p REJETS=$tmp/r RAPPORT=$tmp/t
 
 echo "Test 2 : fichier articles non trie -> arret code 16"
@@ -72,6 +72,32 @@ if [ "$COBOL" = "gnucobol" ] && command -v tmux > /dev/null; then
 else
   echo "  --   tmux absent (ou isCOBOL), test de l'ecran non fait"
 fi
+
+echo "Test 8 : magasin absent du referentiel -> rejet E06, rien prepare"
+printf '%-40s\n' C0000201MAG092026120610010100005 > "$tmp/cmd_mag.dat"
+ARTICLES=data/ARTICLES.DAT COMMANDES=$tmp/cmd_mag.dat lancer CSDPREP > /dev/null; rc=$?
+[ "$rc" = "4" ]; check $? "code retour 4"
+grep -q "^C0000201MAG09.* E06 Magasin inconnu" "$tmp/r"; check $? "ligne rejetee E06"
+[ ! -s "$tmp/p" ]; check $? "aucune ligne de preparation"
+
+echo "Test 9 : ligne recue deux fois -> servie une fois, la seconde en E07"
+printf '%-40s\n' C0000301MAG012026120610010100020 C0000301MAG012026120610010100020 \
+  C0000301MAG012026120620011000005 > "$tmp/cmd_double.dat"
+ARTICLES=data/ARTICLES.DAT COMMANDES=$tmp/cmd_double.dat lancer CSDPREP > /dev/null; rc=$?
+[ "$rc" = "4" ]; check $? "code retour 4"
+[ "$(grep -c 100101 "$tmp/p")" = "1" ]; check $? "une seule ligne de preparation 100101"
+[ "$(grep -c " E07 " "$tmp/r")" = "1" ]; check $? "un rejet E07"
+grep -q "^100101.\{33\}000100" "$tmp/a"; check $? "stock 100101 reserve une fois (120 - 20 = 100)"
+
+echo "Test 10 : fichier de commandes vide -> alerte et code retour 4"
+: > "$tmp/cmd_vide.dat"
+ARTICLES=data/ARTICLES.DAT COMMANDES=$tmp/cmd_vide.dat lancer CSDPREP > /dev/null; rc=$?
+[ "$rc" = "4" ]; check $? "code retour 4"
+grep -q "ALERTE : AUCUNE COMMANDE RECUE" "$tmp/t"; check $? "alerte dans le compte rendu"
+
+echo "Test 11 : referentiel magasins absent -> arret code 16"
+ARTICLES=data/ARTICLES.DAT MAGASINS=$tmp/inexistant.dat lancer CSDPREP > /dev/null 2>&1; rc=$?
+[ "$rc" = "16" ]; check $? "code retour 16"
 
 rm -rf "$tmp"
 echo "Resultat : $ok OK, $ko KO"

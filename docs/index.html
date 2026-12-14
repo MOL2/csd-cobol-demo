@@ -86,7 +86,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
     <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
     <tr><td><code class="inline">SCREEN SECTION</code>, <code class="inline">ACCEPT</code> / <code class="inline">DISPLAY</code></td><td>Écran de consultation du stock : textes fixes, zones affichées et un seul champ saisi, dans une boucle de dialogue.</td></tr>
     <tr><td>Fichier indexé, lecture par clé</td><td><code class="inline">READ ... KEY IS</code> pour un article, <code class="inline">START</code> puis <code class="inline">READ NEXT</code> pour le suivant : l'accès qu'aurait un écran sur des fichiers c-tree.</td></tr>
-    <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
+    <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E07).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. Chaque étape l'écrit dans un fichier lu par le script : la chaîne s'arrête au-delà de 4.</td></tr>
     <tr><td>Carte paramètre</td><td>La date de traitement arrive par un fichier <code class="inline">OPTIONAL</code>, comme une carte SYSIN, sans variable d'environnement.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
@@ -97,14 +97,14 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 </section>
 
 <section>
-  <h2>Le code (1649 lignes de COBOL)</h2>
-  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">CSDCHARG.cbl</button><button class="onglet" data-groupe="code" data-cible="code-4">CSDSTOCK.cbl (écran)</button><button class="onglet" data-groupe="code" data-cible="code-5">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-7">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-8">run.sh</button><button class="onglet" data-groupe="code" data-cible="code-9">ecran.sh</button><button class="onglet" data-groupe="code" data-cible="code-10">cobol.sh</button><button class="onglet" data-groupe="code" data-cible="code-11">Makefile</button><button class="onglet" data-groupe="code" data-cible="code-12">iscobol.properties</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+  <h2>Le code (1827 lignes de COBOL)</h2>
+  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">CSDCHARG.cbl</button><button class="onglet" data-groupe="code" data-cible="code-4">CSDSTOCK.cbl (écran)</button><button class="onglet" data-groupe="code" data-cible="code-5">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-7">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-8">MAGASIN.cpy</button><button class="onglet" data-groupe="code" data-cible="code-9">run.sh</button><button class="onglet" data-groupe="code" data-cible="code-10">ecran.sh</button><button class="onglet" data-groupe="code" data-cible="code-11">cobol.sh</button><button class="onglet" data-groupe="code" data-cible="code-12">Makefile</button><button class="onglet" data-groupe="code" data-cible="code-13">iscobol.properties</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
 <span class="com">      * PROGRAMME  : CSDPREP                                           *</span>
 <span class="com">      * OBJET      : Traitement batch de nuit des commandes magasins   *</span>
 <span class="com">      *              d&#x27;une plateforme logistique de produits frais.    *</span>
 <span class="com">      *              - charge le fichier articles en memoire           *</span>
 <span class="com">      *              - trie les commandes par magasin / commande       *</span>
-<span class="com">      *              - controle chaque ligne (rejets motives)          *</span>
+<span class="com">      *              - controle chaque ligne (rejets motives E01 a E07)*</span>
 <span class="com">      *              - reserve le stock (service complet / partiel /   *</span>
 <span class="com">      *                rupture) et produit les lignes de preparation   *</span>
 <span class="com">      *                pour l&#x27;entrepot                                 *</span>
@@ -115,13 +115,15 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      * DATE       : decembre 2026                                     *</span>
 <span class="com">      * COMPILATION: iscc -sp=copy src/CSDPREP.cbl (isCOBOL)           *</span>
 <span class="com">      *              cobc -x -std=cobol85 -I copy src/CSDPREP.cbl      *</span>
-<span class="com">      * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *</span>
+<span class="com">      * CODE RETOUR: 0 = OK, 4 = OK avec rejets ou aucune commande     *</span>
+<span class="com">      *              recue (alerte), 16 = erreur fichier               *</span>
 <span class="com">      * CIBLE      : isCOBOL (Veryant). COBOL 85 standard, sans        *</span>
 <span class="com">      *              extension propre a un compilateur.                *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * FICHIERS (noms logiques, surchargeables par variable           *</span>
 <span class="com">      * d&#x27;environnement du meme nom, comme une carte DD en JCL) :      *</span>
 <span class="com">      *   ARTICLES  entree   fichier articles trie par code            *</span>
+<span class="com">      *   MAGASINS  entree   referentiel des magasins trie par code    *</span>
 <span class="com">      *   COMMANDES entree   lignes de commandes magasins              *</span>
 <span class="com">      *   ARTMAJ    sortie   fichier articles avec stock mis a jour    *</span>
 <span class="com">      *   PREPA     sortie   lignes de preparation (vers le WMS)       *</span>
@@ -141,6 +143,9 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            SELECT F-ARTICLES  ASSIGN TO &quot;ARTICLES&quot;
                   ORGANIZATION IS LINE SEQUENTIAL
                   FILE STATUS IS FS-ARTICLES.
+           SELECT F-MAGASINS  ASSIGN TO &quot;MAGASINS&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-MAGASINS.
            SELECT F-COMMANDES ASSIGN TO &quot;COMMANDES&quot;
                   ORGANIZATION IS LINE SEQUENTIAL
                   FILE STATUS IS FS-COMMANDES.
@@ -170,6 +175,10 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
        01  E-ARTICLE.
            COPY ARTICLE.
 
+       FD  F-MAGASINS.
+       01  E-MAGASIN.
+           COPY MAGASIN.
+
        FD  F-COMMANDES.
        01  E-COMMANDE              PIC X(40).
 
@@ -180,6 +189,9 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
        01  S-PREPA.
            COPY PREPA.
 
+<span class="com">      *    une ligne rejetee = la ligne de commande d&#x27;origine (40 car.)</span>
+<span class="com">      *    + code + libelle : on corrige les 40 premiers caracteres et</span>
+<span class="com">      *    on les renvoie tels quels dans le fichier COMMANDES suivant</span>
        FD  F-REJETS.
        01  S-REJET.
            05  REJ-COMMANDE        PIC X(40).
@@ -203,6 +215,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
        <span class="div">WORKING-STORAGE SECTION</span>.
 <span class="com">      *--- Codes retour des fichiers ----------------------------------*</span>
        01  FS-ARTICLES             PIC XX.
+       01  FS-MAGASINS             PIC XX.
        01  FS-COMMANDES            PIC XX.
        01  FS-ARTMAJ               PIC XX.
        01  FS-PREPA                PIC XX.
@@ -216,6 +229,11 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      *--- Indicateurs ------------------------------------------------*</span>
        01  WS-FIN-ARTICLES         PIC X VALUE &quot;N&quot;.
            88  FIN-ARTICLES              VALUE &quot;O&quot;.
+       01  WS-FIN-MAGASINS         PIC X VALUE &quot;N&quot;.
+           88  FIN-MAGASINS              VALUE &quot;O&quot;.
+       01  WS-MAGASIN-CONNU        PIC X VALUE &quot;N&quot;.
+           88  MAGASIN-CONNU             VALUE &quot;O&quot;.
+           88  MAGASIN-INCONNU           VALUE &quot;N&quot;.
        01  WS-FIN-TRI              PIC X VALUE &quot;N&quot;.
            88  FIN-TRI                   VALUE &quot;O&quot;.
        01  WS-LIGNE-VALIDE         PIC X VALUE &quot;O&quot;.
@@ -246,6 +264,53 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
                10  TA-PRIX         PIC 9(04)V99.
                10  TA-STOCK-INIT   PIC 9(06).
                10  TA-QTE-DEMANDEE PIC 9(07).
+
+<span class="com">      *--- Table des magasins connus (referentiel MAGASINS) -----------*</span>
+       01  WS-NB-MAGASINS          PIC 9(04) VALUE ZERO.
+       01  WS-MAG-PRECEDENT        PIC X(05) VALUE LOW-VALUES.
+       01  WS-TABLE-MAGASINS.
+           05  WS-MAGASIN OCCURS 1 TO 500 TIMES
+                          DEPENDING ON WS-NB-MAGASINS
+                          ASCENDING KEY IS TM-CODE
+                          INDEXED BY IX-MAG.
+               10  TM-CODE         PIC X(05).
+               10  TM-NOM          PIC X(25).
+
+<span class="com">      *--- Motifs de rejet : code et libelle ecrits dans REJETS, au   *</span>
+<span class="com">      *    meme endroit pour tous les controles. Le controle donne le *</span>
+<span class="com">      *    numero du motif (1 a 7), qui sert aussi a compter.         *</span>
+       01  WS-MOTIFS-VALEURS.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E01Magasin non renseigne&quot;.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E02Quantite non numerique&quot;.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E03Quantite nulle&quot;.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E04Date de livraison hors traitement&quot;.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E05Article inconnu&quot;.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E06Magasin inconnu&quot;.
+           05  FILLER  PIC X(39) VALUE
+               &quot;E07Ligne en double (deja servie)&quot;.
+       01  WS-MOTIFS REDEFINES WS-MOTIFS-VALEURS.
+           05  WS-MOTIF OCCURS 7 TIMES.
+               10  MO-CODE         PIC X(03).
+               10  MO-LIBELLE      PIC X(36).
+       01  WS-NB-MOTIFS            PIC 9(02) VALUE 7.
+       01  WS-NUM-MOTIF            PIC 9(02).
+<span class="com">      *    nombre de lignes rejetees par motif (mis a zero au debut)</span>
+       01  WS-COMPTEURS-MOTIFS.
+           05  CPT-MOTIF           PIC 9(06) OCCURS 7 TIMES.
+
+<span class="com">      *--- Derniere ligne servie, pour reperer les doublons. Les      *</span>
+<span class="com">      *    commandes sont triees par magasin, commande, article : une *</span>
+<span class="com">      *    ligne en double arrive juste apres celle deja servie.      *</span>
+       01  WS-DERNIERE-SERVIE.
+           05  DS-MAGASIN          PIC X(05) VALUE LOW-VALUES.
+           05  DS-NUMERO           PIC X(08) VALUE LOW-VALUES.
+           05  DS-ARTICLE          PIC X(06) VALUE LOW-VALUES.
 
 <span class="com">      *--- Zones de travail -------------------------------------------*</span>
        01  WS-QTE                  PIC 9(05).
@@ -281,6 +346,8 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
        01  L-ENTETE-MAG.
            05  FILLER              PIC X(10) VALUE &quot;MAGASIN : &quot;.
            05  L-EM-MAGASIN        PIC X(05).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-EM-NOM            PIC X(25).
        01  L-ENTETE-COL.
            05  FILLER              PIC X(40) VALUE
                &quot;  COMMANDE ARTICLE LIBELLE              &quot;.
@@ -333,16 +400,26 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            05  L-AL-SEUIL          PIC ZZZ.ZZ9.
            05  FILLER              PIC X(02) VALUE SPACES.
            05  L-AL-A-COMMANDER    PIC ZZZ.ZZ9.
+       01  L-MOTIF.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-MO-CODE           PIC X(03).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-MO-LIBELLE        PIC X(36).
+           05  L-MO-NOMBRE         PIC ZZZ.ZZ9.
 
        <span class="div">PROCEDURE DIVISION</span>.
 <span class="com">      *================================================================*</span>
        <span class="par">0000-PRINCIPAL.</span>
            PERFORM 1000-INITIALISATION
            PERFORM 2000-CHARGER-ARTICLES
+           PERFORM 2500-CHARGER-MAGASINS
+<span class="com">      *    DUPLICATES IN ORDER : deux lignes de meme cle restent dans</span>
+<span class="com">      *    l&#x27;ordre de reception, c&#x27;est la premiere recue qui est servie</span>
            SORT F-TRI
                 ON ASCENDING KEY CMD-MAGASIN
                    ASCENDING KEY CMD-NUMERO
                    ASCENDING KEY CMD-ARTICLE
+                WITH DUPLICATES IN ORDER
                 USING F-COMMANDES
                 OUTPUT PROCEDURE IS 3000-TRAITER-COMMANDES
            PERFORM 8000-EDITER-SYNTHESE
@@ -369,6 +446,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
                   WS-DATE-TRAITEMENT(1:4)
                   DELIMITED BY SIZE INTO WS-DATE-EDITEE
            MOVE WS-DATE-EDITEE TO L-TITRE-DATE
+           INITIALIZE WS-COMPTEURS-MOTIFS
 
            OPEN OUTPUT F-PREPA
            MOVE FS-PREPA   TO WS-FS-CONTROLE
@@ -437,6 +515,47 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            .
 
 <span class="com">      *================================================================*</span>
+<span class="com">      * Chargement du referentiel magasins, sur le meme modele que les *</span>
+<span class="com">      * articles : fichier trie par code, verifie a la lecture.        *</span>
+<span class="com">      *================================================================*</span>
+       <span class="par">2500-CHARGER-MAGASINS.</span>
+           OPEN INPUT F-MAGASINS
+           MOVE FS-MAGASINS TO WS-FS-CONTROLE
+           MOVE &quot;MAGASINS&quot;  TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+           PERFORM UNTIL FIN-MAGASINS
+              READ F-MAGASINS
+                 AT END
+                    SET FIN-MAGASINS TO TRUE
+                 NOT AT END
+                    PERFORM 2600-STOCKER-MAGASIN
+              END-READ
+           END-PERFORM
+           CLOSE F-MAGASINS
+           DISPLAY &quot;CSDPREP - magasins charges : &quot; WS-NB-MAGASINS
+           .
+
+       <span class="par">2600-STOCKER-MAGASIN.</span>
+           IF MAG-CODE NOT &gt; WS-MAG-PRECEDENT
+              DISPLAY &quot;CSDPREP - ERREUR fichier magasins non trie &quot;
+                      &quot;ou en double, code &quot; MAG-CODE
+              CLOSE F-MAGASINS
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           IF WS-NB-MAGASINS = 500
+              DISPLAY &quot;CSDPREP - ERREUR table magasins pleine&quot;
+              CLOSE F-MAGASINS
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           MOVE MAG-CODE TO WS-MAG-PRECEDENT
+           ADD 1 TO WS-NB-MAGASINS
+           MOVE MAG-CODE TO TM-CODE (WS-NB-MAGASINS)
+           MOVE MAG-NOM  TO TM-NOM  (WS-NB-MAGASINS)
+           .
+
+<span class="com">      *================================================================*</span>
 <span class="com">      * Procedure de sortie du tri : lecture des commandes triees,     *</span>
 <span class="com">      * avec rupture de controle sur le magasin.                       *</span>
 <span class="com">      *================================================================*</span>
@@ -454,9 +573,19 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            END-PERFORM
            .
 
+<span class="com">      *    le magasin est cherche une seule fois, au changement de</span>
+<span class="com">      *    magasin : toutes ses lignes partagent le resultat</span>
        <span class="par">3100-DEBUT-MAGASIN.</span>
            MOVE ZERO TO MAG-LIGNES MAG-COLIS MAG-MONTANT
            MOVE WS-MAGASIN-COURANT TO L-EM-MAGASIN
+           SEARCH ALL WS-MAGASIN
+              AT END
+                 SET MAGASIN-INCONNU TO TRUE
+                 MOVE &quot;*** MAGASIN INCONNU ***&quot; TO L-EM-NOM
+              WHEN TM-CODE (IX-MAG) = WS-MAGASIN-COURANT
+                 SET MAGASIN-CONNU TO TRUE
+                 MOVE TM-NOM (IX-MAG) TO L-EM-NOM
+           END-SEARCH
            MOVE SPACES TO S-LIGNE
            WRITE S-LIGNE
            WRITE S-LIGNE FROM L-ENTETE-MAG
@@ -475,41 +604,45 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 
 <span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * Controles : le premier controle en erreur donne le motif.      *</span>
+<span class="com">      * Chaque controle ne fait que choisir le numero du motif ; le    *</span>
+<span class="com">      * code, le libelle et le comptage sont faits une seule fois.     *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
        <span class="par">3300-CONTROLER-LIGNE.</span>
-           MOVE SPACES TO S-REJET
+           MOVE ZERO TO WS-NUM-MOTIF
            EVALUATE TRUE
               WHEN CMD-MAGASIN = SPACES
-                 MOVE &quot;E01&quot; TO REJ-CODE
-                 MOVE &quot;Magasin non renseigne&quot; TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 1 TO WS-NUM-MOTIF
+              WHEN MAGASIN-INCONNU
+                 MOVE 6 TO WS-NUM-MOTIF
               WHEN CMD-QTE IS NOT NUMERIC
-                 MOVE &quot;E02&quot; TO REJ-CODE
-                 MOVE &quot;Quantite non numerique&quot; TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 2 TO WS-NUM-MOTIF
               WHEN CMD-QTE = ZERO
-                 MOVE &quot;E03&quot; TO REJ-CODE
-                 MOVE &quot;Quantite nulle&quot; TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 3 TO WS-NUM-MOTIF
               WHEN CMD-DATE NOT = WS-DATE-TRAITEMENT
-                 MOVE &quot;E04&quot; TO REJ-CODE
-                 MOVE &quot;Date de livraison hors traitement&quot;
-                      TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 4 TO WS-NUM-MOTIF
+<span class="com">      *       meme magasin, commande et article que la ligne servie</span>
+<span class="com">      *       juste avant : la ligne a ete envoyee deux fois</span>
+              WHEN CMD-MAGASIN = DS-MAGASIN
+               AND CMD-NUMERO  = DS-NUMERO
+               AND CMD-ARTICLE = DS-ARTICLE
+                 MOVE 7 TO WS-NUM-MOTIF
               WHEN OTHER
                  SEARCH ALL WS-ARTICLE
                     AT END
-                       MOVE &quot;E05&quot; TO REJ-CODE
-                       MOVE &quot;Article inconnu&quot; TO REJ-LIBELLE
-                       SET LIGNE-REJETEE TO TRUE
+                       MOVE 5 TO WS-NUM-MOTIF
                     WHEN TA-CODE (IX-ART) = CMD-ARTICLE
                        CONTINUE
                  END-SEARCH
            END-EVALUATE
-           IF LIGNE-REJETEE
-              MOVE T-COMMANDE TO REJ-COMMANDE
+           IF WS-NUM-MOTIF &gt; ZERO
+              SET LIGNE-REJETEE TO TRUE
+              MOVE SPACES                     TO S-REJET
+              MOVE T-COMMANDE                 TO REJ-COMMANDE
+              MOVE MO-CODE    (WS-NUM-MOTIF)  TO REJ-CODE
+              MOVE MO-LIBELLE (WS-NUM-MOTIF)  TO REJ-LIBELLE
               WRITE S-REJET
               ADD 1 TO CPT-REJETS
+              ADD 1 TO CPT-MOTIF (WS-NUM-MOTIF)
            END-IF
            .
 
@@ -547,6 +680,10 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            MOVE WS-QTE-SERVIE     TO PRP-QTE-SERVIE
            MOVE WS-MONTANT        TO PRP-MONTANT
            WRITE S-PREPA
+<span class="com">      *    on retient la ligne servie pour reperer un doublon (E07)</span>
+           MOVE CMD-MAGASIN TO DS-MAGASIN
+           MOVE CMD-NUMERO  TO DS-NUMERO
+           MOVE CMD-ARTICLE TO DS-ARTICLE
 
            MOVE CMD-NUMERO           TO L-D-NUMERO
            MOVE CMD-ARTICLE          TO L-D-ARTICLE
@@ -587,6 +724,15 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            MOVE &quot;SYNTHESE&quot; TO S-LIGNE
            WRITE S-LIGNE
            WRITE S-LIGNE FROM L-EGAL
+<span class="com">      *    fichier de commandes vide : la nuit s&#x27;est deroulee sans rien</span>
+<span class="com">      *    a preparer, ce qui n&#x27;est pas normal (envoi magasins perdu ?)</span>
+           IF CPT-LUES = ZERO
+              MOVE &quot;  ALERTE : AUCUNE COMMANDE RECUE&quot; TO S-LIGNE
+              WRITE S-LIGNE
+              MOVE &quot;  verifier la reception des fichiers magasins&quot;
+                   TO S-LIGNE
+              WRITE S-LIGNE
+           END-IF
            MOVE &quot;Lignes de commande lues&quot;   TO L-SE-LIBELLE
            MOVE CPT-LUES                     TO L-SE-VALEUR
            WRITE S-LIGNE FROM L-STAT-ENTIER
@@ -620,6 +766,25 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            MOVE &quot;Valeur HT a livrer (EUR)&quot;  TO L-ST-LIBELLE
            MOVE TOT-MONTANT                  TO L-ST-VALEUR
            WRITE S-LIGNE FROM L-STAT
+
+<span class="com">      *    detail des rejets par motif, pour savoir quoi corriger</span>
+<span class="com">      *    avec les magasins avant de renvoyer les lignes</span>
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           MOVE &quot;REJETS PAR MOTIF (fichier REJETS, lignes a corriger)&quot;
+                TO S-LIGNE
+           WRITE S-LIGNE
+           MOVE &quot;  CODE MOTIF                                LIGNES&quot;
+                TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-TIRETS
+           PERFORM VARYING WS-NUM-MOTIF FROM 1 BY 1
+                   UNTIL WS-NUM-MOTIF &gt; WS-NB-MOTIFS
+              MOVE MO-CODE    (WS-NUM-MOTIF) TO L-MO-CODE
+              MOVE MO-LIBELLE (WS-NUM-MOTIF) TO L-MO-LIBELLE
+              MOVE CPT-MOTIF  (WS-NUM-MOTIF) TO L-MO-NOMBRE
+              WRITE S-LIGNE FROM L-MOTIF
+           END-PERFORM
 
            MOVE SPACES TO S-LIGNE
            WRITE S-LIGNE
@@ -691,8 +856,15 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      *================================================================*</span>
        <span class="par">9000-FIN.</span>
            CLOSE F-PREPA F-REJETS F-RAPPORT
-           IF WS-CODE-RETOUR = ZERO AND CPT-REJETS &gt; ZERO
-              MOVE 4 TO WS-CODE-RETOUR
+<span class="com">      *    4 = avertissement : des rejets a traiter, ou aucune</span>
+<span class="com">      *    commande recue (la chaine continue, l&#x27;exploitant est alerte)</span>
+           IF WS-CODE-RETOUR = ZERO
+              IF CPT-REJETS &gt; ZERO OR CPT-LUES = ZERO
+                 MOVE 4 TO WS-CODE-RETOUR
+              END-IF
+           END-IF
+           IF WS-CODE-RETOUR = 4 AND CPT-LUES = ZERO
+              DISPLAY &quot;CSDPREP - ALERTE aucune commande recue&quot;
            END-IF
            DISPLAY &quot;CSDPREP - lignes lues      : &quot; CPT-LUES
            DISPLAY &quot;CSDPREP - lignes rejetees  : &quot; CPT-REJETS
@@ -1739,7 +1911,12 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            05  PRP-STATUT          PIC X(01).
 <span class="com">      *        C = complet   P = partiel   R = rupture (rien servi)</span>
            05  PRP-MONTANT         PIC 9(07)V99.
-           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-8" data-groupe="code"><pre><code>#!/usr/bin/env bash
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-8" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * MAGASIN.cpy - Referentiel des magasins livres                  *</span>
+<span class="com">      * Longueur : 30 caracteres, format fixe, trie par code magasin   *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+           05  MAG-CODE            PIC X(05).
+           05  MAG-NOM             PIC X(25).</code></pre></div><div class="panneau" id="code-9" data-groupe="code"><pre><code>#!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # run.sh - Chaine batch de nuit (equivalent d&#x27;un JCL a trois etapes)
 #   ETAPE 1 : CSDPREP   controle des commandes, reservation du stock,
@@ -1766,6 +1943,7 @@ mkdir -p out
 # Chaque variable porte le nom de l&#x27;ASSIGN TO du programme : isCOBOL la lit
 # grace a iscobol.file.env_naming=true (iscobol.properties).
 export ARTICLES=data/ARTICLES.DAT
+export MAGASINS=data/MAGASINS.DAT
 export COMMANDES=data/COMMANDES.DAT
 export ARTMAJ=out/ARTICLES-MAJ.DAT
 export PREPA=out/PREPA.DAT
@@ -1795,7 +1973,7 @@ echo &quot;=== ETAPE 4 : CSDCHARG ===&quot;
 lancer CSDCHARG || { echo &quot;Chaine arretee : CSDCHARG en erreur&quot; &gt;&amp;2; exit 16; }
 
 echo &quot;=== Chaine terminee. Resultats dans out/ ===&quot;
-exit &quot;$rc&quot;</code></pre></div><div class="panneau" id="code-9" data-groupe="code"><pre><code>#!/usr/bin/env bash
+exit &quot;$rc&quot;</code></pre></div><div class="panneau" id="code-10" data-groupe="code"><pre><code>#!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # ecran.sh - Ecran de consultation du stock (programme CSDSTOCK)
 #   Lit le fichier indexe out/ARTICLES.IDX, produit par l&#x27;etape 4 de la
@@ -1817,7 +1995,7 @@ case &quot;$COBOL&quot; in
   iscobol) CLASSPATH=&quot;bin/iscobol${CLASSPATH:+:$CLASSPATH}&quot; \
            iscrun -t -c iscobol.properties CSDSTOCK ;;
   gnucobol) ./bin/gnucobol/csdstock ;;
-esac</code></pre></div><div class="panneau" id="code-10" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+esac</code></pre></div><div class="panneau" id="code-11" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
 # cobol.sh - choix du compilateur, partage par run.sh et tests/test.sh
 #   isCOBOL (Veryant) si iscrun est installe (licence payante) : programmes
 #   compiles en classes Java, executes par iscrun avec iscobol.properties.
@@ -1864,7 +2042,7 @@ lancer() {
   fi
   rm -rf &quot;$_dir&quot;
   return &quot;$_rc&quot;
-}</code></pre></div><div class="panneau" id="code-11" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+}</code></pre></div><div class="panneau" id="code-12" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
 # isCOBOL (Veryant) : chaque programme est compile en classe Java.
 # Options a verifier avec &quot;iscc -help&quot; selon la version installee :
 #   -sp=  chemin des copybooks     -od=  dossier des classes generees
@@ -1874,7 +2052,7 @@ ISCC_FLAGS  ?= -sp=copy -od=bin/iscobol
 PROGRAMMES   = src/CSDPREP.cbl src/CSDBONS.cbl src/CSDEXPRT.cbl \
                src/CSDCHARG.cbl src/CSDSTOCK.cbl
 
-.PHONY: build build-gnucobol run test clean
+.PHONY: build build-gnucobol build-static run test clean
 
 build:
 	@mkdir -p bin/iscobol
@@ -1909,7 +2087,27 @@ bin/gnucobol/%: src/*.cbl copy/*.cpy
 	$(COBC) $(FLAGS) -o $@ src/$(shell echo $* | tr a-z A-Z).cbl
 
 clean:
-	rm -rf bin out</code></pre></div><div class="panneau" id="code-12" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+	rm -rf bin out
+
+# ---------------------------------------------------------------------------
+# Executables statiques (GnuCOBOL) pour un serveur ou GnuCOBOL n&#x27;est pas
+# installe, comme un hebergement web mutualise : tout est inclus dans chaque
+# programme (libcob, gmp, Berkeley DB), il suffit de copier bin/static/.
+#   Paquets Debian/Ubuntu : gnucobol libdb-dev libgmp-dev libjson-c-dev
+#                           libncurses-dev
+#   libxml2 (XML GENERATE, non utilise) est remplace par scripts/sans-libxml2.c
+#   pour eviter d&#x27;embarquer ICU (plus de 30 Mo par programme).
+# ---------------------------------------------------------------------------
+STATIC_LIBS = scripts/sans-libxml2.c -ljson-c -ldb -lgmp -lncursesw -ltinfo -lm -ldl -lpthread
+
+build-static: bin/static/csdprep bin/static/csdbons bin/static/csdexprt
+
+bin/static/csdprep: src/CSDPREP.cbl
+bin/static/csdbons: src/CSDBONS.cbl
+bin/static/csdexprt: src/CSDEXPRT.cbl
+bin/static/%: scripts/sans-libxml2.c copy/*.cpy
+	@mkdir -p bin/static
+	$(COBC) -x -std=cobol85 -I copy -Q -static -Q -s -o $@ $(filter %.cbl,$^) $(STATIC_LIBS)</code></pre></div><div class="panneau" id="code-13" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
 # Configuration isCOBOL de la demo (passee a iscrun par l&#x27;option -c)
 # ---------------------------------------------------------------------------
 # Chaque ASSIGN TO (&quot;ARTICLES&quot;, &quot;PREPA&quot;...) est resolu par la variable
@@ -1929,7 +2127,7 @@ iscobol.file.env_naming=true
 
 <section>
   <h2>Les sorties d'exécution</h2>
-  <div class="onglets"><button class="onglet actif" data-groupe="sortie" data-cible="sortie-0">BONS.TXT (opérateurs)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-1">RAPPORT.TXT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-2">REJETS.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-3">PREPA.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-4">STOCK.csv</button><button class="onglet" data-groupe="sortie" data-cible="sortie-5">COMMANDES.DAT (entree)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-6">ARTICLES.DAT (entree)</button></div><div class="panneau actif" id="sortie-0" data-groupe="sortie"><pre><code>================================================================================
+  <div class="onglets"><button class="onglet actif" data-groupe="sortie" data-cible="sortie-0">BONS.TXT (opérateurs)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-1">RAPPORT.TXT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-2">REJETS.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-3">PREPA.DAT</button><button class="onglet" data-groupe="sortie" data-cible="sortie-4">STOCK.csv</button><button class="onglet" data-groupe="sortie" data-cible="sortie-5">COMMANDES.DAT (entree)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-6">ARTICLES.DAT (entree)</button><button class="onglet" data-groupe="sortie" data-cible="sortie-7">MAGASINS.DAT (entree)</button></div><div class="panneau actif" id="sortie-0" data-groupe="sortie"><pre><code>================================================================================
 BON DE PREPARATION N. 0001                               Livraison du 06/12/2026
 Magasin : MAG01
 ================================================================================
@@ -2036,7 +2234,7 @@ Preparateur : ______________  Debut : __h__  Fin : __h__  Quai : ____
 CSD - PREPARATION DES LIVRAISONS DU 06/12/2026                 PROGRAMME CSDPREP
 ================================================================================
 
-MAGASIN : MAG01
+MAGASIN : MAG01 Annecy centre
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000101 100101  Pommes Savoie IGP 6kg          20     20  C        290,00
@@ -2047,7 +2245,7 @@ MAGASIN : MAG01
 --------------------------------------------------------------------------------
   TOTAL MAG MAG01 :   5 lignes      56 colis                  1.882,70 EUR
 
-MAGASIN : MAG02
+MAGASIN : MAG02 Chambery Bissy
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000102 100205  Salade batavia x12             20     20  C        196,00
@@ -2056,7 +2254,7 @@ MAGASIN : MAG02
 --------------------------------------------------------------------------------
   TOTAL MAG MAG02 :   3 lignes      42 colis                    980,80 EUR
 
-MAGASIN : MAG03
+MAGASIN : MAG03 Albertville
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000103 100101  Pommes Savoie IGP 6kg          60     60  C        870,00
@@ -2066,7 +2264,7 @@ MAGASIN : MAG03
 --------------------------------------------------------------------------------
   TOTAL MAG MAG03 :   4 lignes     257 colis                  3.520,25 EUR
 
-MAGASIN : MAG04
+MAGASIN : MAG04 Thonon les Bains
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000105 100205  Salade batavia x12             15     10  P         98,00
@@ -2087,6 +2285,17 @@ SYNTHESE
   Colis a preparer                                405
   Taux de service colis (%)                        96,00
   Valeur HT a livrer (EUR)                      8.209,75
+
+REJETS PAR MOTIF (fichier REJETS, lignes a corriger)
+  CODE MOTIF                                LIGNES
+--------------------------------------------------------------------------------
+  E01  Magasin non renseigne                     0
+  E02  Quantite non numerique                    1
+  E03  Quantite nulle                            1
+  E04  Date de livraison hors traitement         1
+  E05  Article inconnu                           1
+  E06  Magasin inconnu                           0
+  E07  Ligne en double (deja servie)             0
 
 ARTICLES A REAPPROVISIONNER (stock &lt; seuil)
   CODE   LIBELLE                        RAY    STOCK    SEUIL  A CDER
@@ -2150,7 +2359,10 @@ C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" 
 300050Diots de Savoie 6x400g        CHA000015000010003075   
 300120Jambon cru Savoie 1kg x2      CHA000010000005004690   
 400010Boeuf hache 5% 10x250g        BOU000040000025002750   
-500030Tartiflette 2kg x2            TRA000018000010002240   </code></pre></div>
+500030Tartiflette 2kg x2            TRA000018000010002240   </code></pre></div><div class="panneau" id="sortie-7" data-groupe="sortie"><pre><code>MAG01Annecy centre            
+MAG02Chambery Bissy           
+MAG03Albertville              
+MAG04Thonon les Bains         </code></pre></div>
 </section>
 
 <section>
