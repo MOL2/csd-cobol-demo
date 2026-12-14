@@ -2,7 +2,7 @@
 CSD - PREPARATION DES LIVRAISONS DU 06/12/2026                 PROGRAMME CSDPREP
 ================================================================================
 
-MAGASIN : MAG01
+MAGASIN : MAG01 Annecy centre
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000101 100101  Pommes Savoie IGP 6kg          20     20  C        290,00
@@ -13,7 +13,7 @@ MAGASIN : MAG01
 --------------------------------------------------------------------------------
   TOTAL MAG MAG01 :   5 lignes      56 colis                  1.882,70 EUR
 
-MAGASIN : MAG02
+MAGASIN : MAG02 Chambery Bissy
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000102 100205  Salade batavia x12             20     20  C        196,00
@@ -22,7 +22,7 @@ MAGASIN : MAG02
 --------------------------------------------------------------------------------
   TOTAL MAG MAG02 :   3 lignes      42 colis                    980,80 EUR
 
-MAGASIN : MAG03
+MAGASIN : MAG03 Albertville
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000103 100101  Pommes Savoie IGP 6kg          60     60  C        870,00
@@ -32,7 +32,7 @@ MAGASIN : MAG03
 --------------------------------------------------------------------------------
   TOTAL MAG MAG03 :   4 lignes     257 colis                  3.520,25 EUR
 
-MAGASIN : MAG04
+MAGASIN : MAG04 Thonon les Bains
   COMMANDE ARTICLE LIBELLE                   DEMANDE SERVIE ST   MONTANT HT
 --------------------------------------------------------------------------------
   C0000105 100205  Salade batavia x12             15     10  P         98,00
@@ -53,6 +53,17 @@ SYNTHESE
   Colis a preparer                                405
   Taux de service colis (%)                        96,00
   Valeur HT a livrer (EUR)                      8.209,75
+
+REJETS PAR MOTIF (fichier REJETS, lignes a corriger)
+  CODE MOTIF                                LIGNES
+--------------------------------------------------------------------------------
+  E01  Magasin non renseigne                     0
+  E02  Quantite non numerique                    1
+  E03  Quantite nulle                            1
+  E04  Date de livraison hors traitement         1
+  E05  Article inconnu                           1
+  E06  Magasin inconnu                           0
+  E07  Ligne en double (deja servie)             0
 
 ARTICLES A REAPPROVISIONNER (stock < seuil)
   CODE   LIBELLE                        RAY    STOCK    SEUIL  A CDER

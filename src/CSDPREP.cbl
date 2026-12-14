@@ -4,7 +4,7 @@
       *              d'une plateforme logistique de produits frais.    *
       *              - charge le fichier articles en memoire           *
       *              - trie les commandes par magasin / commande       *
-      *              - controle chaque ligne (rejets motives)          *
+      *              - controle chaque ligne (rejets motives E01 a E07)*
       *              - reserve le stock (service complet / partiel /   *
       *                rupture) et produit les lignes de preparation   *
       *                pour l'entrepot                                 *
@@ -15,13 +15,15 @@
       * DATE       : decembre 2026                                     *
       * COMPILATION: iscc -sp=copy src/CSDPREP.cbl (isCOBOL)           *
       *              cobc -x -std=cobol85 -I copy src/CSDPREP.cbl      *
-      * CODE RETOUR: 0 = OK, 4 = OK avec rejets, 16 = erreur fichier   *
+      * CODE RETOUR: 0 = OK, 4 = OK avec rejets ou aucune commande     *
+      *              recue (alerte), 16 = erreur fichier               *
       * CIBLE      : isCOBOL (Veryant). COBOL 85 standard, sans        *
       *              extension propre a un compilateur.                *
       *----------------------------------------------------------------*
       * FICHIERS (noms logiques, surchargeables par variable           *
       * d'environnement du meme nom, comme une carte DD en JCL) :      *
       *   ARTICLES  entree   fichier articles trie par code            *
+      *   MAGASINS  entree   referentiel des magasins trie par code    *
       *   COMMANDES entree   lignes de commandes magasins              *
       *   ARTMAJ    sortie   fichier articles avec stock mis a jour    *
       *   PREPA     sortie   lignes de preparation (vers le WMS)       *
@@ -41,6 +43,9 @@
            SELECT F-ARTICLES  ASSIGN TO "ARTICLES"
                   ORGANIZATION IS LINE SEQUENTIAL
                   FILE STATUS IS FS-ARTICLES.
+           SELECT F-MAGASINS  ASSIGN TO "MAGASINS"
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-MAGASINS.
            SELECT F-COMMANDES ASSIGN TO "COMMANDES"
                   ORGANIZATION IS LINE SEQUENTIAL
                   FILE STATUS IS FS-COMMANDES.
@@ -70,6 +75,10 @@
        01  E-ARTICLE.
            COPY ARTICLE.
 
+       FD  F-MAGASINS.
+       01  E-MAGASIN.
+           COPY MAGASIN.
+
        FD  F-COMMANDES.
        01  E-COMMANDE              PIC X(40).
 
@@ -80,6 +89,9 @@
        01  S-PREPA.
            COPY PREPA.
 
+      *    une ligne rejetee = la ligne de commande d'origine (40 car.)
+      *    + code + libelle : on corrige les 40 premiers caracteres et
+      *    on les renvoie tels quels dans le fichier COMMANDES suivant
        FD  F-REJETS.
        01  S-REJET.
            05  REJ-COMMANDE        PIC X(40).
@@ -103,6 +115,7 @@
        WORKING-STORAGE SECTION.
       *--- Codes retour des fichiers ----------------------------------*
        01  FS-ARTICLES             PIC XX.
+       01  FS-MAGASINS             PIC XX.
        01  FS-COMMANDES            PIC XX.
        01  FS-ARTMAJ               PIC XX.
        01  FS-PREPA                PIC XX.
@@ -116,6 +129,11 @@
       *--- Indicateurs ------------------------------------------------*
        01  WS-FIN-ARTICLES         PIC X VALUE "N".
            88  FIN-ARTICLES              VALUE "O".
+       01  WS-FIN-MAGASINS         PIC X VALUE "N".
+           88  FIN-MAGASINS              VALUE "O".
+       01  WS-MAGASIN-CONNU        PIC X VALUE "N".
+           88  MAGASIN-CONNU             VALUE "O".
+           88  MAGASIN-INCONNU           VALUE "N".
        01  WS-FIN-TRI              PIC X VALUE "N".
            88  FIN-TRI                   VALUE "O".
        01  WS-LIGNE-VALIDE         PIC X VALUE "O".
@@ -146,6 +164,53 @@
                10  TA-PRIX         PIC 9(04)V99.
                10  TA-STOCK-INIT   PIC 9(06).
                10  TA-QTE-DEMANDEE PIC 9(07).
+
+      *--- Table des magasins connus (referentiel MAGASINS) -----------*
+       01  WS-NB-MAGASINS          PIC 9(04) VALUE ZERO.
+       01  WS-MAG-PRECEDENT        PIC X(05) VALUE LOW-VALUES.
+       01  WS-TABLE-MAGASINS.
+           05  WS-MAGASIN OCCURS 1 TO 500 TIMES
+                          DEPENDING ON WS-NB-MAGASINS
+                          ASCENDING KEY IS TM-CODE
+                          INDEXED BY IX-MAG.
+               10  TM-CODE         PIC X(05).
+               10  TM-NOM          PIC X(25).
+
+      *--- Motifs de rejet : code et libelle ecrits dans REJETS, au   *
+      *    meme endroit pour tous les controles. Le controle donne le *
+      *    numero du motif (1 a 7), qui sert aussi a compter.         *
+       01  WS-MOTIFS-VALEURS.
+           05  FILLER  PIC X(39) VALUE
+               "E01Magasin non renseigne".
+           05  FILLER  PIC X(39) VALUE
+               "E02Quantite non numerique".
+           05  FILLER  PIC X(39) VALUE
+               "E03Quantite nulle".
+           05  FILLER  PIC X(39) VALUE
+               "E04Date de livraison hors traitement".
+           05  FILLER  PIC X(39) VALUE
+               "E05Article inconnu".
+           05  FILLER  PIC X(39) VALUE
+               "E06Magasin inconnu".
+           05  FILLER  PIC X(39) VALUE
+               "E07Ligne en double (deja servie)".
+       01  WS-MOTIFS REDEFINES WS-MOTIFS-VALEURS.
+           05  WS-MOTIF OCCURS 7 TIMES.
+               10  MO-CODE         PIC X(03).
+               10  MO-LIBELLE      PIC X(36).
+       01  WS-NB-MOTIFS            PIC 9(02) VALUE 7.
+       01  WS-NUM-MOTIF            PIC 9(02).
+      *    nombre de lignes rejetees par motif (mis a zero au debut)
+       01  WS-COMPTEURS-MOTIFS.
+           05  CPT-MOTIF           PIC 9(06) OCCURS 7 TIMES.
+
+      *--- Derniere ligne servie, pour reperer les doublons. Les      *
+      *    commandes sont triees par magasin, commande, article : une *
+      *    ligne en double arrive juste apres celle deja servie.      *
+       01  WS-DERNIERE-SERVIE.
+           05  DS-MAGASIN          PIC X(05) VALUE LOW-VALUES.
+           05  DS-NUMERO           PIC X(08) VALUE LOW-VALUES.
+           05  DS-ARTICLE          PIC X(06) VALUE LOW-VALUES.
 
       *--- Zones de travail -------------------------------------------*
        01  WS-QTE                  PIC 9(05).
@@ -181,6 +246,8 @@
        01  L-ENTETE-MAG.
            05  FILLER              PIC X(10) VALUE "MAGASIN : ".
            05  L-EM-MAGASIN        PIC X(05).
+           05  FILLER              PIC X(01) VALUE SPACE.
+           05  L-EM-NOM            PIC X(25).
        01  L-ENTETE-COL.
            05  FILLER              PIC X(40) VALUE
                "  COMMANDE ARTICLE LIBELLE              ".
@@ -233,16 +300,26 @@
            05  L-AL-SEUIL          PIC ZZZ.ZZ9.
            05  FILLER              PIC X(02) VALUE SPACES.
            05  L-AL-A-COMMANDER    PIC ZZZ.ZZ9.
+       01  L-MOTIF.
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-MO-CODE           PIC X(03).
+           05  FILLER              PIC X(02) VALUE SPACES.
+           05  L-MO-LIBELLE        PIC X(36).
+           05  L-MO-NOMBRE         PIC ZZZ.ZZ9.
 
        PROCEDURE DIVISION.
       *================================================================*
        0000-PRINCIPAL.
            PERFORM 1000-INITIALISATION
            PERFORM 2000-CHARGER-ARTICLES
+           PERFORM 2500-CHARGER-MAGASINS
+      *    DUPLICATES IN ORDER : deux lignes de meme cle restent dans
+      *    l'ordre de reception, c'est la premiere recue qui est servie
            SORT F-TRI
                 ON ASCENDING KEY CMD-MAGASIN
                    ASCENDING KEY CMD-NUMERO
                    ASCENDING KEY CMD-ARTICLE
+                WITH DUPLICATES IN ORDER
                 USING F-COMMANDES
                 OUTPUT PROCEDURE IS 3000-TRAITER-COMMANDES
            PERFORM 8000-EDITER-SYNTHESE
@@ -269,6 +346,7 @@
                   WS-DATE-TRAITEMENT(1:4)
                   DELIMITED BY SIZE INTO WS-DATE-EDITEE
            MOVE WS-DATE-EDITEE TO L-TITRE-DATE
+           INITIALIZE WS-COMPTEURS-MOTIFS
 
            OPEN OUTPUT F-PREPA
            MOVE FS-PREPA   TO WS-FS-CONTROLE
@@ -337,6 +415,47 @@
            .
 
       *================================================================*
+      * Chargement du referentiel magasins, sur le meme modele que les *
+      * articles : fichier trie par code, verifie a la lecture.        *
+      *================================================================*
+       2500-CHARGER-MAGASINS.
+           OPEN INPUT F-MAGASINS
+           MOVE FS-MAGASINS TO WS-FS-CONTROLE
+           MOVE "MAGASINS"  TO WS-NOM-FICHIER
+           PERFORM 9900-CONTROLER-OUVERTURE
+           PERFORM UNTIL FIN-MAGASINS
+              READ F-MAGASINS
+                 AT END
+                    SET FIN-MAGASINS TO TRUE
+                 NOT AT END
+                    PERFORM 2600-STOCKER-MAGASIN
+              END-READ
+           END-PERFORM
+           CLOSE F-MAGASINS
+           DISPLAY "CSDPREP - magasins charges : " WS-NB-MAGASINS
+           .
+
+       2600-STOCKER-MAGASIN.
+           IF MAG-CODE NOT > WS-MAG-PRECEDENT
+              DISPLAY "CSDPREP - ERREUR fichier magasins non trie "
+                      "ou en double, code " MAG-CODE
+              CLOSE F-MAGASINS
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           IF WS-NB-MAGASINS = 500
+              DISPLAY "CSDPREP - ERREUR table magasins pleine"
+              CLOSE F-MAGASINS
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9000-FIN
+           END-IF
+           MOVE MAG-CODE TO WS-MAG-PRECEDENT
+           ADD 1 TO WS-NB-MAGASINS
+           MOVE MAG-CODE TO TM-CODE (WS-NB-MAGASINS)
+           MOVE MAG-NOM  TO TM-NOM  (WS-NB-MAGASINS)
+           .
+
+      *================================================================*
       * Procedure de sortie du tri : lecture des commandes triees,     *
       * avec rupture de controle sur le magasin.                       *
       *================================================================*
@@ -354,9 +473,19 @@
            END-PERFORM
            .
 
+      *    le magasin est cherche une seule fois, au changement de
+      *    magasin : toutes ses lignes partagent le resultat
        3100-DEBUT-MAGASIN.
            MOVE ZERO TO MAG-LIGNES MAG-COLIS MAG-MONTANT
            MOVE WS-MAGASIN-COURANT TO L-EM-MAGASIN
+           SEARCH ALL WS-MAGASIN
+              AT END
+                 SET MAGASIN-INCONNU TO TRUE
+                 MOVE "*** MAGASIN INCONNU ***" TO L-EM-NOM
+              WHEN TM-CODE (IX-MAG) = WS-MAGASIN-COURANT
+                 SET MAGASIN-CONNU TO TRUE
+                 MOVE TM-NOM (IX-MAG) TO L-EM-NOM
+           END-SEARCH
            MOVE SPACES TO S-LIGNE
            WRITE S-LIGNE
            WRITE S-LIGNE FROM L-ENTETE-MAG
@@ -375,41 +504,45 @@
 
       *----------------------------------------------------------------*
       * Controles : le premier controle en erreur donne le motif.      *
+      * Chaque controle ne fait que choisir le numero du motif ; le    *
+      * code, le libelle et le comptage sont faits une seule fois.     *
       *----------------------------------------------------------------*
        3300-CONTROLER-LIGNE.
-           MOVE SPACES TO S-REJET
+           MOVE ZERO TO WS-NUM-MOTIF
            EVALUATE TRUE
               WHEN CMD-MAGASIN = SPACES
-                 MOVE "E01" TO REJ-CODE
-                 MOVE "Magasin non renseigne" TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 1 TO WS-NUM-MOTIF
+              WHEN MAGASIN-INCONNU
+                 MOVE 6 TO WS-NUM-MOTIF
               WHEN CMD-QTE IS NOT NUMERIC
-                 MOVE "E02" TO REJ-CODE
-                 MOVE "Quantite non numerique" TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 2 TO WS-NUM-MOTIF
               WHEN CMD-QTE = ZERO
-                 MOVE "E03" TO REJ-CODE
-                 MOVE "Quantite nulle" TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 3 TO WS-NUM-MOTIF
               WHEN CMD-DATE NOT = WS-DATE-TRAITEMENT
-                 MOVE "E04" TO REJ-CODE
-                 MOVE "Date de livraison hors traitement"
-                      TO REJ-LIBELLE
-                 SET LIGNE-REJETEE TO TRUE
+                 MOVE 4 TO WS-NUM-MOTIF
+      *       meme magasin, commande et article que la ligne servie
+      *       juste avant : la ligne a ete envoyee deux fois
+              WHEN CMD-MAGASIN = DS-MAGASIN
+               AND CMD-NUMERO  = DS-NUMERO
+               AND CMD-ARTICLE = DS-ARTICLE
+                 MOVE 7 TO WS-NUM-MOTIF
               WHEN OTHER
                  SEARCH ALL WS-ARTICLE
                     AT END
-                       MOVE "E05" TO REJ-CODE
-                       MOVE "Article inconnu" TO REJ-LIBELLE
-                       SET LIGNE-REJETEE TO TRUE
+                       MOVE 5 TO WS-NUM-MOTIF
                     WHEN TA-CODE (IX-ART) = CMD-ARTICLE
                        CONTINUE
                  END-SEARCH
            END-EVALUATE
-           IF LIGNE-REJETEE
-              MOVE T-COMMANDE TO REJ-COMMANDE
+           IF WS-NUM-MOTIF > ZERO
+              SET LIGNE-REJETEE TO TRUE
+              MOVE SPACES                     TO S-REJET
+              MOVE T-COMMANDE                 TO REJ-COMMANDE
+              MOVE MO-CODE    (WS-NUM-MOTIF)  TO REJ-CODE
+              MOVE MO-LIBELLE (WS-NUM-MOTIF)  TO REJ-LIBELLE
               WRITE S-REJET
               ADD 1 TO CPT-REJETS
+              ADD 1 TO CPT-MOTIF (WS-NUM-MOTIF)
            END-IF
            .
 
@@ -447,6 +580,10 @@
            MOVE WS-QTE-SERVIE     TO PRP-QTE-SERVIE
            MOVE WS-MONTANT        TO PRP-MONTANT
            WRITE S-PREPA
+      *    on retient la ligne servie pour reperer un doublon (E07)
+           MOVE CMD-MAGASIN TO DS-MAGASIN
+           MOVE CMD-NUMERO  TO DS-NUMERO
+           MOVE CMD-ARTICLE TO DS-ARTICLE
 
            MOVE CMD-NUMERO           TO L-D-NUMERO
            MOVE CMD-ARTICLE          TO L-D-ARTICLE
@@ -487,6 +624,15 @@
            MOVE "SYNTHESE" TO S-LIGNE
            WRITE S-LIGNE
            WRITE S-LIGNE FROM L-EGAL
+      *    fichier de commandes vide : la nuit s'est deroulee sans rien
+      *    a preparer, ce qui n'est pas normal (envoi magasins perdu ?)
+           IF CPT-LUES = ZERO
+              MOVE "  ALERTE : AUCUNE COMMANDE RECUE" TO S-LIGNE
+              WRITE S-LIGNE
+              MOVE "  verifier la reception des fichiers magasins"
+                   TO S-LIGNE
+              WRITE S-LIGNE
+           END-IF
            MOVE "Lignes de commande lues"   TO L-SE-LIBELLE
            MOVE CPT-LUES                     TO L-SE-VALEUR
            WRITE S-LIGNE FROM L-STAT-ENTIER
@@ -520,6 +666,25 @@
            MOVE "Valeur HT a livrer (EUR)"  TO L-ST-LIBELLE
            MOVE TOT-MONTANT                  TO L-ST-VALEUR
            WRITE S-LIGNE FROM L-STAT
+
+      *    detail des rejets par motif, pour savoir quoi corriger
+      *    avec les magasins avant de renvoyer les lignes
+           MOVE SPACES TO S-LIGNE
+           WRITE S-LIGNE
+           MOVE "REJETS PAR MOTIF (fichier REJETS, lignes a corriger)"
+                TO S-LIGNE
+           WRITE S-LIGNE
+           MOVE "  CODE MOTIF                                LIGNES"
+                TO S-LIGNE
+           WRITE S-LIGNE
+           WRITE S-LIGNE FROM L-TIRETS
+           PERFORM VARYING WS-NUM-MOTIF FROM 1 BY 1
+                   UNTIL WS-NUM-MOTIF > WS-NB-MOTIFS
+              MOVE MO-CODE    (WS-NUM-MOTIF) TO L-MO-CODE
+              MOVE MO-LIBELLE (WS-NUM-MOTIF) TO L-MO-LIBELLE
+              MOVE CPT-MOTIF  (WS-NUM-MOTIF) TO L-MO-NOMBRE
+              WRITE S-LIGNE FROM L-MOTIF
+           END-PERFORM
 
            MOVE SPACES TO S-LIGNE
            WRITE S-LIGNE
@@ -591,8 +756,15 @@
       *================================================================*
        9000-FIN.
            CLOSE F-PREPA F-REJETS F-RAPPORT
-           IF WS-CODE-RETOUR = ZERO AND CPT-REJETS > ZERO
-              MOVE 4 TO WS-CODE-RETOUR
+      *    4 = avertissement : des rejets a traiter, ou aucune
+      *    commande recue (la chaine continue, l'exploitant est alerte)
+           IF WS-CODE-RETOUR = ZERO
+              IF CPT-REJETS > ZERO OR CPT-LUES = ZERO
+                 MOVE 4 TO WS-CODE-RETOUR
+              END-IF
+           END-IF
+           IF WS-CODE-RETOUR = 4 AND CPT-LUES = ZERO
+              DISPLAY "CSDPREP - ALERTE aucune commande recue"
            END-IF
            DISPLAY "CSDPREP - lignes lues      : " CPT-LUES
            DISPLAY "CSDPREP - lignes rejetees  : " CPT-REJETS
