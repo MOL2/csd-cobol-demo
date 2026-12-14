@@ -14,6 +14,7 @@ Chaque soir, les magasins envoient leurs commandes pour une livraison le lendema
 4. **Éditer un compte rendu** pour l'exploitation : détail et total par magasin, taux de service, valeur à livrer.
 5. **Alerter sur le réapprovisionnement** : articles passés sous leur seuil, avec une quantité à commander.
 6. **Mettre à jour le stock** et l'**exporter en CSV** pour d'autres outils.
+7. **Charger le stock dans un fichier indexé**, consulté en journée par un **écran en mode texte** (`CSDSTOCK`).
 
 ```
 COMMANDES.DAT ─┐
@@ -21,6 +22,8 @@ COMMANDES.DAT ─┐
 ARTICLES.DAT ──┘      │
                       ├──> RAPPORT.TXT, REJETS.DAT
                       └──> ARTICLES-MAJ.DAT ──> CSDEXPRT ──> STOCK.csv
+                                   │
+                                   └──> CSDCHARG ──> ARTICLES.IDX ──> écran CSDSTOCK
 ```
 
 ## Structure
@@ -32,8 +35,11 @@ copy/PREPA.cpy       ligne de préparation (50 car.) vers l'entrepôt
 src/CSDPREP.cbl      étape 1 : contrôle, réservation, préparation, compte rendu
 src/CSDBONS.cbl      étape 2 : bons de préparation pour les opérateurs
 src/CSDEXPRT.cbl     étape 3 : export CSV du stock mis à jour
+src/CSDCHARG.cbl     étape 4 : chargement du stock dans un fichier indexé (clé = code article)
+src/CSDSTOCK.cbl     écran texte de consultation du stock (SCREEN SECTION, ACCEPT / DISPLAY)
 data/                données d'exemple (9 articles savoyards, 19 lignes de commande)
-run.sh               la chaîne batch (l'équivalent d'un JCL à trois étapes)
+run.sh               la chaîne batch (l'équivalent d'un JCL à quatre étapes)
+ecran.sh             lance l'écran de consultation du stock
 iscobol.properties   configuration isCOBOL passée à iscrun (-c)
 Makefile             compilation iscc (isCOBOL) ou cobc -std=cobol85 (GnuCOBOL)
 scripts/cobol.sh     choix du compilateur, carte paramètre et code retour
@@ -45,17 +51,18 @@ docs/                page de présentation et maquette web (statiques, à dépos
 
 ```bash
 make build-gnucobol   # GnuCOBOL : cobc -x -std=cobol85, sans licence
-./run.sh              # la chaîne : CSDPREP, puis CSDBONS, puis CSDEXPRT
+./run.sh              # la chaîne : CSDPREP, CSDBONS, CSDEXPRT, puis CSDCHARG
+./ecran.sh            # l'écran de consultation du stock
 make test             # rejoue la chaîne et compare aux sorties de référence
 ```
 
 Avec une licence isCOBOL, `make build` compile les classes Java (`iscc`) et `./run.sh` lance alors la chaîne avec `iscrun`. Le script choisit isCOBOL s'il est installé, sinon GnuCOBOL (forcer avec `COBOL=iscobol` ou `COBOL=gnucobol`).
 
-Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`. `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
+Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`, et le fichier indexé `ARTICLES.IDX` lu par l'écran. `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
 
 ### COBOL 85 standard
 
-Les trois programmes compilent avec `cobc -std=cobol85`, qui refuse ce qui n'est pas dans la norme (contrôlé par `make test`). Pour y arriver, aucune extension de compilateur n'est utilisée :
+Les quatre programmes batch compilent avec `cobc -std=cobol85`, qui refuse ce qui n'est pas dans la norme (contrôlé par `make test`). Pour y arriver, aucune extension de compilateur n'est utilisée :
 
 - **Date de traitement** : lue dans une carte paramètre (fichier `PARAM`, déclaré `OPTIONAL`) plutôt que dans une variable d'environnement. Sans date, le programme prend le lendemain (`ACCEPT ... FROM DATE`, au format AAMMJJ de la norme, siècle ajouté).
 - **Code retour** : `RETURN-CODE` n'est pas dans la norme. Chaque étape écrit son code (0, 4 ou 16) dans un fichier `CODERET`, que le script lit comme un ordonnanceur : 0 et 4, on continue, 16, on arrête.
@@ -76,6 +83,61 @@ Les trois programmes compilent avec `cobc -std=cobol85`, qui refuse ce qui n'est
 - **Noms de fichiers** : chaque `ASSIGN TO "ARTICLES"` est résolu par la variable d'environnement `ARTICLES` exportée par `run.sh`, grâce à `iscobol.file.env_naming=true` dans `iscobol.properties`. Un chemin fixe peut aussi être donné par la propriété `iscobol.articles` ([doc Veryant](https://support.veryant.com/phpkb/print.php?id=123)).
 - **Configuration** : `iscrun -c iscobol.properties PROGRAMME` charge le fichier de propriétés ([doc Veryant](https://support.veryant.com/phpkb/print.php?id=31)).
 - **Obtenir isCOBOL** : Veryant propose une **Trial Edition** avec une licence temporaire, à demander sur la [page des éditions](https://www.veryant.com/editions.html) ou à info@veryant.com. Les options exactes de `iscc` (`-sp` pour les copybooks, `-od` pour le dossier de sortie) sont à vérifier avec `iscc -help` selon la version.
+
+## L'écran de consultation du stock
+
+`CSDSTOCK` est un écran en mode texte, écrit avec la `SCREEN SECTION`. L'opérateur saisit un code article et l'écran affiche la fiche, lue par clé dans le fichier indexé `ARTICLES.IDX` :
+
+```
+ CSDSTOCK                 CONSULTATION DU STOCK                      14/12/2026
+ ------------------------------------------------------------------------------
+
+ Code article : ______   (code, + = suivant, FIN = quitter)
+
+ Article      : 200110 Reblochon Savoie AOP x6
+ Rayon        : LAI    Cremerie
+
+ Stock        :           10 colis
+ Seuil        :           20 colis
+ Prix HT      :        43,20 EUR le colis
+ Valeur stock :       432,00 EUR
+
+ Etat         : SOUS LE SEUIL - a reapprovisionner
+ A commander  :           30 colis (2 x seuil - stock)
+
+
+
+
+ ------------------------------------------------------------------------------
+
+
+ Entree = valider   + = suivant   FIN = quitter
+```
+
+| Saisie | Effet |
+|---|---|
+| un code article + Entrée | lecture par clé (`READ ... KEY IS`), affichage de la fiche, ou « Article ... inconnu » |
+| `+` + Entrée | article suivant dans l'ordre des codes (`START ... KEY IS GREATER THAN`, puis `READ NEXT`) |
+| `FIN` + Entrée | quitte l'écran |
+
+Comment il est construit :
+
+- **Un seul écran**, `E-ECRAN`, décrit dans la `SCREEN SECTION` : textes fixes (`VALUE`), zones affichées (`FROM`) et un seul champ saisi (`USING`). `DISPLAY E-ECRAN` affiche tout, `ACCEPT E-SAISIE` n'attend que le code.
+- **Une boucle de dialogue** (`2000-DIALOGUE`) : afficher, saisir, traiter la commande avec un `EVALUATE`, recommencer jusqu'à `FIN`.
+- **Les zones affichées sont préparées avant le `DISPLAY`** (`4000-PREPARER-FICHE`) : les nombres passent par des zones d'édition (blancs de tête, virgule décimale), et la fiche est remise à blanc si l'article n'existe pas.
+- **Les mêmes règles que le batch** : même copybook `ARTICLE`, même alerte sous le seuil, même quantité à commander (`2 × seuil − stock`).
+- **Lecture seule** : le fichier est ouvert en `INPUT`, donc l'écran ne verrouille rien et peut tourner pendant que d'autres consultent. Un écran de modification ouvrirait le fichier en `I-O`, lirait l'article avec verrou, puis ferait un `REWRITE`.
+
+Pourquoi un fichier indexé : c'est ainsi qu'un écran accède aux données dans une application comme Arcane (fichiers c-tree). `CSDCHARG` recopie le stock mis à jour par la nuit dans `ARTICLES.IDX` (clé = code article). En production, le batch écrirait directement dans ce fichier et cette étape disparaîtrait.
+
+**Testé avec GnuCOBOL** (3.1, écran via ncurses), y compris piloté au clavier dans `make test` (test 7, avec `tmux`). La `SCREEN SECTION` n'est pas dans COBOL 85 : `CSDSTOCK` est compilé avec `cobc -std=acu`, le dialecte ACUCOBOL, dont isCOBOL reprend la syntaxe d'écran. Les autres programmes restent en COBOL 85 strict.
+
+**Ce qui changerait avec isCOBOL (non vérifié, pas de licence)** :
+
+- **Affichage** : par défaut, isCOBOL dessine la `SCREEN SECTION` dans une fenêtre graphique (Java). Sur un serveur AIX sans écran graphique, on lance le programme en mode texte avec `iscrun -t` (bibliothèque CHARVA), ce que fait `ecran.sh` ([doc Veryant](https://support.veryant.com/support/signedin/documentation/isCOBOL2021R1/User%20Interface/Chapter3_Character.5.2.html)).
+- **Fichier indexé** : sans réglage, isCOBOL utilise son propre gestionnaire de fichiers indexés. Pour les placer sous c-tree, on ajoute `iscobol.file.index=ctreej` dans `iscobol.properties` (ligne prête, en commentaire) ([doc Veryant](https://support.veryant.com/support/signedin/documentation/isCOBOL2022R1/c-treeRTG%20for%20isCOBOL/chapter6_isCOBOL.09.1.html)). Le code COBOL ne change pas.
+- **Touches de fonction** : l'écran se pilote par des commandes tapées (`+`, `FIN`) plutôt que par F3 ou F7/F8, car les codes renvoyés par les touches de fonction (`CRT STATUS`) ne sont pas les mêmes d'un compilateur à l'autre. Sous isCOBOL, on les ajouterait avec ses propres codes.
+- **Compilation** : à vérifier avec `iscc -help` si une option de compatibilité ACUCOBOL est nécessaire pour la `SCREEN SECTION`.
 
 ## Ce qu'isCOBOL permettrait d'ajouter
 
@@ -106,7 +168,7 @@ Ces exemples illustrent les pistes de modernisation propres à isCOBOL. Ils ne s
 
 **Écrans graphiques** : isCOBOL affiche les `SCREEN SECTION` avec des contrôles graphiques (champs, listes, boutons) au lieu d'un écran texte, et peut les servir dans un navigateur. C'est une voie pour « refaire les écrans » sans réécrire les règles de gestion.
 
-**Fichiers indexés** : en production, le fichier articles serait un fichier indexé (isCOBOL JISAM ou c-tree), lu par clé (`READ ... KEY IS`), au lieu d'être chargé en mémoire.
+**Fichiers indexés** : en production, le fichier articles serait un fichier indexé (isCOBOL JISAM ou c-tree), lu par clé (`READ ... KEY IS`), au lieu d'être chargé en mémoire. L'écran `CSDSTOCK` lit déjà le stock de cette façon ; le batch serait la prochaine étape.
 
 **Prochaine étape : lire les fichiers en SQL via ODBC, comme le permet isCOBOL avec c-tree.** c-treeRTG, le gestionnaire de fichiers indexés de FairCom proposé avec isCOBOL, [ajoute un serveur SQL au-dessus des fichiers COBOL](https://www.veryant.com/products/iscobol/cobol-ctreeace.html) : les programmes continuent de lire et d'écrire leurs fichiers indexés, et un tableur, un outil de reporting ou une application web lisent les mêmes données en SQL par ODBC ou JDBC. C'est la manière la plus directe d'« ouvrir la base » sans réécrire le batch, et la maquette web pourrait s'alimenter ainsi.
 
@@ -124,6 +186,8 @@ Ces exemples illustrent les pistes de modernisation propres à isCOBOL. Ils ne s
 | `FILE STATUS` + code retour | `9900-`, `9990-` | 0 = OK, 4 = OK avec rejets, 16 = erreur, écrit dans `CODERET`. La chaîne s'arrête au-delà de 4 |
 | Carte paramètre `OPTIONAL` | `1050-LIRE-PARAM` | La date de traitement est donnée par le script, comme une carte SYSIN |
 | Zones d'édition, `DECIMAL-POINT IS COMMA` | `L-DETAIL`, `L-STAT` | Montants au format français dans le compte rendu |
+| `SCREEN SECTION`, `ACCEPT` / `DISPLAY` | `CSDSTOCK E-ECRAN`, `2000-` | Écran texte : champs positionnés, un champ saisi, zones affichées |
+| Fichier indexé, `READ ... KEY IS`, `START` / `READ NEXT` | `CSDCHARG`, `CSDSTOCK 3100-`, `3200-` | Accès direct par clé et parcours dans l'ordre des codes, comme dans des fichiers c-tree |
 | Noms logiques de fichiers | `SELECT ... ASSIGN` + variables de `run.sh` | Les chemins sont donnés à l'exécution, comme des cartes DD en JCL |
 
 ## Règles de gestion
@@ -171,7 +235,7 @@ C'est une démonstration, pas un logiciel de production. Les limites sont des su
 - **Produits frais** : pas de gestion des lots ni des DLC (premier périmé, premier sorti). Ce serait la prochaine évolution.
 - **Ordre de prélèvement** : les zones sortent dans l'ordre de leur code. Dans un vrai entrepôt, on suivrait l'ordre du parcours (et l'emplacement de chaque article), et on pourrait éditer des bons par zone plutôt que par magasin, selon l'organisation des équipes.
 - **Accès SQL** : Lire les fichiers en SQL via ODBC, comme le permet isCOBOL avec c-tree. Les programmes ne changent pas, seuls les fichiers passent sous c-tree.
-- **Fichiers séquentiels** : en production, le stock serait plutôt dans un fichier indexé ou une base de données.
+- **Fichiers séquentiels** : le batch travaille encore sur des fichiers séquentiels et une table en mémoire. Seul l'écran lit un fichier indexé, rechargé par l'étape 4. En production, le batch lirait et mettrait à jour directement le fichier indexé (c-tree), sans étape de rechargement.
 - **Modernisation progressive** : l'export CSV (`CSDEXPRT`) montre une première étape sans risque. Le batch COBOL reste maître et les données deviennent lisibles par un tableur, une base SQL ou une application web. Les étapes suivantes seraient une base relationnelle partagée, puis des écrans web au-dessus, en gardant les tests de non-régression pour vérifier que les résultats ne changent pas.
 
 ---

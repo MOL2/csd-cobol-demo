@@ -5,6 +5,8 @@
 #                       lignes de preparation, compte rendu
 #   ETAPE 2 : CSDBONS   bons de preparation pour les operateurs
 #   ETAPE 3 : CSDEXPRT  export CSV du stock mis a jour
+#   ETAPE 4 : CSDCHARG  chargement du stock dans le fichier indexe lu
+#                       par l'ecran de consultation (./ecran.sh)
 #
 # Usage : ./run.sh [AAAAMMJJ]
 #   isCOBOL si iscrun est installe (licence Veryant), sinon GnuCOBOL.
@@ -30,6 +32,7 @@ export REJETS=out/REJETS.DAT
 export RAPPORT=out/RAPPORT.TXT
 export BONS=out/BONS.TXT
 export STOCKCSV=out/STOCK.csv
+export ARTIDX=out/ARTICLES.IDX
 
 echo "=== ETAPE 1 : CSDPREP (livraisons du $CSD_DATE_TRAITEMENT, $COBOL) ==="
 lancer CSDPREP
@@ -46,6 +49,9 @@ lancer CSDBONS || { echo "Chaine arretee : CSDBONS en erreur" >&2; exit 16; }
 
 echo "=== ETAPE 3 : CSDEXPRT ==="
 lancer CSDEXPRT || { echo "Chaine arretee : CSDEXPRT en erreur" >&2; exit 16; }
+
+echo "=== ETAPE 4 : CSDCHARG ==="
+lancer CSDCHARG || { echo "Chaine arretee : CSDCHARG en erreur" >&2; exit 16; }
 
 echo "=== Chaine terminee. Resultats dans out/ ==="
 exit "$rc"
