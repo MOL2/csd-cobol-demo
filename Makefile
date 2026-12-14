@@ -8,7 +8,7 @@ ISCC_FLAGS  ?= -sp=copy -od=bin/iscobol
 PROGRAMMES   = src/CSDPREP.cbl src/CSDBONS.cbl src/CSDEXPRT.cbl \
                src/CSDCHARG.cbl src/CSDSTOCK.cbl
 
-.PHONY: build build-gnucobol run test clean
+.PHONY: build build-gnucobol build-static run test clean
 
 build:
 	@mkdir -p bin/iscobol
@@ -44,3 +44,23 @@ bin/gnucobol/%: src/*.cbl copy/*.cpy
 
 clean:
 	rm -rf bin out
+
+# ---------------------------------------------------------------------------
+# Executables statiques (GnuCOBOL) pour un serveur ou GnuCOBOL n'est pas
+# installe, comme un hebergement web mutualise : tout est inclus dans chaque
+# programme (libcob, gmp, Berkeley DB), il suffit de copier bin/static/.
+#   Paquets Debian/Ubuntu : gnucobol libdb-dev libgmp-dev libjson-c-dev
+#                           libncurses-dev
+#   libxml2 (XML GENERATE, non utilise) est remplace par scripts/sans-libxml2.c
+#   pour eviter d'embarquer ICU (plus de 30 Mo par programme).
+# ---------------------------------------------------------------------------
+STATIC_LIBS = scripts/sans-libxml2.c -ljson-c -ldb -lgmp -lncursesw -ltinfo -lm -ldl -lpthread
+
+build-static: bin/static/csdprep bin/static/csdbons bin/static/csdexprt
+
+bin/static/csdprep: src/CSDPREP.cbl
+bin/static/csdbons: src/CSDBONS.cbl
+bin/static/csdexprt: src/CSDEXPRT.cbl
+bin/static/%: scripts/sans-libxml2.c copy/*.cpy
+	@mkdir -p bin/static
+	$(COBC) -x -std=cobol85 -I copy -Q -static -Q -s -o $@ $(filter %.cbl,$^) $(STATIC_LIBS)
