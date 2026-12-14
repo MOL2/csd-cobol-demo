@@ -31,10 +31,13 @@ ONGLETS_CODE = [
     ("CSDPREP.cbl", "src/CSDPREP.cbl", "cobol"),
     ("CSDBONS.cbl", "src/CSDBONS.cbl", "cobol"),
     ("CSDEXPRT.cbl", "src/CSDEXPRT.cbl", "cobol"),
+    ("CSDCHARG.cbl", "src/CSDCHARG.cbl", "cobol"),
+    ("CSDSTOCK.cbl (écran)", "src/CSDSTOCK.cbl", "cobol"),
     ("ARTICLE.cpy", "copy/ARTICLE.cpy", "cobol"),
     ("COMMANDE.cpy", "copy/COMMANDE.cpy", "cobol"),
     ("PREPA.cpy", "copy/PREPA.cpy", "cobol"),
     ("run.sh", "run.sh", ""),
+    ("ecran.sh", "ecran.sh", ""),
     ("cobol.sh", "scripts/cobol.sh", ""),
     ("Makefile", "Makefile", ""),
     ("iscobol.properties", "iscobol.properties", ""),
@@ -111,7 +114,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
   <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
   <p style="margin-top:10px;font-size:.92rem;opacity:.9">Écrit en COBOL 85 standard pour un environnement isCOBOL. isCOBOL demande une licence payante que je n'ai pas : la démo a été compilée et testée avec GnuCOBOL, gratuit, en mode strict COBOL 85.</p>
   <p style="margin-top:18px"><a href="maquette.html" style="display:inline-block;background:#fff;color:#12324a;font-weight:600;padding:9px 18px;border-radius:999px;text-decoration:none">Voir la maquette web de l'outil →</a></p>
-  <div class="badges"><span>COBOL 85 standard</span><span>Prévu pour isCOBOL (Veryant)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
+  <div class="badges"><span>COBOL 85 standard</span><span>Prévu pour isCOBOL (Veryant)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span><span>Écran texte (SCREEN SECTION)</span><span>Fichier indexé</span></div>
 </div></header>
 <main>
 
@@ -122,6 +125,7 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <div class="carte"><b>2. Réserver le stock</b><p>Service complet, partiel ou rupture, article par article.</p></div>
     <div class="carte"><b>3. Transmettre aux opérateurs</b><p>Un bon de préparation par magasin, rangé par zone de l'entrepôt, à cocher pendant le prélèvement.</p></div>
     <div class="carte"><b>4. Rendre compte</b><p>Détail et total par magasin, taux de service, valeur à livrer, articles à réapprovisionner.</p></div>
+    <div class="carte"><b>5. Consulter en journée</b><p>Un écran en mode texte affiche la fiche stock d'un article, lue par clé dans un fichier indexé.</p></div>
   </div>
 </section>
 
@@ -146,24 +150,33 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
     <tr><td>Rupture de contrôle</td><td>Entête, détail et total par magasin, comme dans tout état batch.</td></tr>
     <tr><td>Double rupture</td><td>Les bons de préparation : un bon par magasin, un bloc par zone de l'entrepôt, avec des totaux à chaque niveau.</td></tr>
     <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
+    <tr><td><code class="inline">SCREEN SECTION</code>, <code class="inline">ACCEPT</code> / <code class="inline">DISPLAY</code></td><td>Écran de consultation du stock : textes fixes, zones affichées et un seul champ saisi, dans une boucle de dialogue.</td></tr>
+    <tr><td>Fichier indexé, lecture par clé</td><td><code class="inline">READ ... KEY IS</code> pour un article, <code class="inline">START</code> puis <code class="inline">READ NEXT</code> pour le suivant : l'accès qu'aurait un écran sur des fichiers c-tree.</td></tr>
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. Chaque étape l'écrit dans un fichier lu par le script : la chaîne s'arrête au-delà de 4.</td></tr>
     <tr><td>Carte paramètre</td><td>La date de traitement arrive par un fichier <code class="inline">OPTIONAL</code>, comme une carte SYSIN, sans variable d'environnement.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
-    <tr><td>COBOL 85 standard</td><td>Les trois programmes compilent avec <code class="inline">cobc -std=cobol85</code>, qui refuse toute extension : pas de <code class="inline">RETURN-CODE</code>, pas de <code class="inline">FUNCTION TRIM</code>. Seule entorse, <code class="inline">LINE SEQUENTIAL</code> pour des fichiers texte, connue de tous les compilateurs.</td></tr>
+    <tr><td>COBOL 85 standard</td><td>Les quatre programmes batch compilent avec <code class="inline">cobc -std=cobol85</code>, qui refuse toute extension : pas de <code class="inline">RETURN-CODE</code>, pas de <code class="inline">FUNCTION TRIM</code>. Seule entorse, <code class="inline">LINE SEQUENTIAL</code> pour des fichiers texte, connue de tous les compilateurs. L'écran, lui, est compilé en dialecte ACUCOBOL (<code class="inline">-std=acu</code>), car la <code class="inline">SCREEN SECTION</code> n'est pas dans COBOL 85.</td></tr>
     <tr><td>Configuration isCOBOL</td><td>Chaque étape est lancée par <code class="inline">iscrun -c iscobol.properties</code>. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> : chaque <code class="inline">ASSIGN TO</code> lit la variable du même nom exportée par le script, comme une carte DD.</td></tr>
     <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
   </table>
 </section>
 
 <section>
-  <h2>Le code ({nb_lignes} lignes de COBOL 85)</h2>
+  <h2>Le code ({nb_lignes} lignes de COBOL)</h2>
   {onglets("code", ONGLETS_CODE)}
 </section>
 
 <section>
   <h2>Les sorties d'exécution</h2>
   {onglets("sortie", ONGLETS_SORTIES)}
+</section>
+
+<section>
+  <h2>Un écran texte de consultation du stock</h2>
+  <p>En journée, l'opérateur consulte le stock dans un écran en mode texte, le programme <code class="inline">CSDSTOCK</code>, écrit avec la <code class="inline">SCREEN SECTION</code>. Il saisit un code article et l'écran affiche la fiche, lue par clé dans un fichier indexé : stock, seuil, prix, valeur, état et quantité à commander, avec les mêmes règles que le batch. <code class="inline">+</code> passe à l'article suivant, <code class="inline">FIN</code> quitte. Le fichier indexé est rechargé chaque nuit par l'étape 4 de la chaîne, <code class="inline">CSDCHARG</code>.</p>
+  {bloc("docs/ecran-stock.txt")}
+  <p style="color:var(--doux);font-size:.9rem;margin-top:10px">Copie de l'écran réel, testé avec GnuCOBOL et piloté au clavier dans les tests de non-régression. Pas encore testé avec isCOBOL : sur un serveur AIX, il se lancerait en mode texte avec <code class="inline">iscrun -t</code>, et ses fichiers indexés passeraient sous c-tree avec <code class="inline">iscobol.file.index=ctreej</code>, sans changer le code.</p>
 </section>
 
 <section>
@@ -196,7 +209,8 @@ code.inline {{ background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size
 <section>
   <h2>Lancer la démo</h2>
 <pre><code>make build-gnucobol   # GnuCOBOL : cobc -x -std=cobol85
-./run.sh              # CSDPREP, puis CSDBONS, puis CSDEXPRT
+./run.sh              # CSDPREP, CSDBONS, CSDEXPRT, puis CSDCHARG
+./ecran.sh            # écran de consultation du stock
 make test             # tests de non-régression et contrôle COBOL 85</code></pre>
   <p style="color:var(--doux);font-size:.9rem">Avec une licence isCOBOL, <code class="inline">make build</code> compile les classes Java (<code class="inline">iscc</code>) et <code class="inline">./run.sh</code> lance la chaîne avec <code class="inline">iscrun</code>. Veryant propose une version d'essai avec licence temporaire.</p>
 </section>

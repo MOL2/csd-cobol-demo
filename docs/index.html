@@ -48,7 +48,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
   <p>Un projet de démonstration pour une plateforme logistique de produits frais : la plateforme reçoit les commandes des magasins, réserve le stock et transmet la préparation aux opérateurs de l'entrepôt, avec un compte rendu d'exploitation et des alertes de réapprovisionnement.</p>
   <p style="margin-top:10px;font-size:.92rem;opacity:.9">Écrit en COBOL 85 standard pour un environnement isCOBOL. isCOBOL demande une licence payante que je n'ai pas : la démo a été compilée et testée avec GnuCOBOL, gratuit, en mode strict COBOL 85.</p>
   <p style="margin-top:18px"><a href="maquette.html" style="display:inline-block;background:#fff;color:#12324a;font-weight:600;padding:9px 18px;border-radius:999px;text-decoration:none">Voir la maquette web de l'outil →</a></p>
-  <div class="badges"><span>COBOL 85 standard</span><span>Prévu pour isCOBOL (Veryant)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span></div>
+  <div class="badges"><span>COBOL 85 standard</span><span>Prévu pour isCOBOL (Veryant)</span><span>Batch de nuit</span><span>SORT + rupture de contrôle</span><span>Tests de non-régression</span><span>Bons de préparation</span><span>Export CSV</span><span>Écran texte (SCREEN SECTION)</span><span>Fichier indexé</span></div>
 </div></header>
 <main>
 
@@ -59,6 +59,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
     <div class="carte"><b>2. Réserver le stock</b><p>Service complet, partiel ou rupture, article par article.</p></div>
     <div class="carte"><b>3. Transmettre aux opérateurs</b><p>Un bon de préparation par magasin, rangé par zone de l'entrepôt, à cocher pendant le prélèvement.</p></div>
     <div class="carte"><b>4. Rendre compte</b><p>Détail et total par magasin, taux de service, valeur à livrer, articles à réapprovisionner.</p></div>
+    <div class="carte"><b>5. Consulter en journée</b><p>Un écran en mode texte affiche la fiche stock d'un article, lue par clé dans un fichier indexé.</p></div>
   </div>
 </section>
 
@@ -83,19 +84,21 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
     <tr><td>Rupture de contrôle</td><td>Entête, détail et total par magasin, comme dans tout état batch.</td></tr>
     <tr><td>Double rupture</td><td>Les bons de préparation : un bon par magasin, un bloc par zone de l'entrepôt, avec des totaux à chaque niveau.</td></tr>
     <tr><td>Table en mémoire et <code class="inline">SEARCH ALL</code></td><td>Recherche dichotomique d'un article. Le programme vérifie que le fichier articles est trié, sinon il s'arrête proprement.</td></tr>
+    <tr><td><code class="inline">SCREEN SECTION</code>, <code class="inline">ACCEPT</code> / <code class="inline">DISPLAY</code></td><td>Écran de consultation du stock : textes fixes, zones affichées et un seul champ saisi, dans une boucle de dialogue.</td></tr>
+    <tr><td>Fichier indexé, lecture par clé</td><td><code class="inline">READ ... KEY IS</code> pour un article, <code class="inline">START</code> puis <code class="inline">READ NEXT</code> pour le suivant : l'accès qu'aurait un écran sur des fichiers c-tree.</td></tr>
     <tr><td><code class="inline">EVALUATE TRUE</code></td><td>Règles de gestion lisibles : un contrôle, un motif (E01 à E05).</td></tr>
     <tr><td><code class="inline">FILE STATUS</code> et code retour</td><td>0 = OK, 4 = OK avec rejets, 16 = erreur. Chaque étape l'écrit dans un fichier lu par le script : la chaîne s'arrête au-delà de 4.</td></tr>
     <tr><td>Carte paramètre</td><td>La date de traitement arrive par un fichier <code class="inline">OPTIONAL</code>, comme une carte SYSIN, sans variable d'environnement.</td></tr>
     <tr><td>Noms logiques de fichiers</td><td>Les chemins sont fournis à l'exécution, comme les cartes DD d'un JCL.</td></tr>
-    <tr><td>COBOL 85 standard</td><td>Les trois programmes compilent avec <code class="inline">cobc -std=cobol85</code>, qui refuse toute extension : pas de <code class="inline">RETURN-CODE</code>, pas de <code class="inline">FUNCTION TRIM</code>. Seule entorse, <code class="inline">LINE SEQUENTIAL</code> pour des fichiers texte, connue de tous les compilateurs.</td></tr>
+    <tr><td>COBOL 85 standard</td><td>Les quatre programmes batch compilent avec <code class="inline">cobc -std=cobol85</code>, qui refuse toute extension : pas de <code class="inline">RETURN-CODE</code>, pas de <code class="inline">FUNCTION TRIM</code>. Seule entorse, <code class="inline">LINE SEQUENTIAL</code> pour des fichiers texte, connue de tous les compilateurs. L'écran, lui, est compilé en dialecte ACUCOBOL (<code class="inline">-std=acu</code>), car la <code class="inline">SCREEN SECTION</code> n'est pas dans COBOL 85.</td></tr>
     <tr><td>Configuration isCOBOL</td><td>Chaque étape est lancée par <code class="inline">iscrun -c iscobol.properties</code>. Les fichiers sont résolus par <code class="inline">iscobol.file.env_naming</code> : chaque <code class="inline">ASSIGN TO</code> lit la variable du même nom exportée par le script, comme une carte DD.</td></tr>
     <tr><td>Tests de non-régression</td><td>La chaîne est rejouée et chaque sortie comparée à une référence : la base d'une modernisation sans régression.</td></tr>
   </table>
 </section>
 
 <section>
-  <h2>Le code (1249 lignes de COBOL 85)</h2>
-  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-4">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-5">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">run.sh</button><button class="onglet" data-groupe="code" data-cible="code-7">cobol.sh</button><button class="onglet" data-groupe="code" data-cible="code-8">Makefile</button><button class="onglet" data-groupe="code" data-cible="code-9">iscobol.properties</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+  <h2>Le code (1649 lignes de COBOL)</h2>
+  <div class="onglets"><button class="onglet actif" data-groupe="code" data-cible="code-0">CSDPREP.cbl</button><button class="onglet" data-groupe="code" data-cible="code-1">CSDBONS.cbl</button><button class="onglet" data-groupe="code" data-cible="code-2">CSDEXPRT.cbl</button><button class="onglet" data-groupe="code" data-cible="code-3">CSDCHARG.cbl</button><button class="onglet" data-groupe="code" data-cible="code-4">CSDSTOCK.cbl (écran)</button><button class="onglet" data-groupe="code" data-cible="code-5">ARTICLE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-6">COMMANDE.cpy</button><button class="onglet" data-groupe="code" data-cible="code-7">PREPA.cpy</button><button class="onglet" data-groupe="code" data-cible="code-8">run.sh</button><button class="onglet" data-groupe="code" data-cible="code-9">ecran.sh</button><button class="onglet" data-groupe="code" data-cible="code-10">cobol.sh</button><button class="onglet" data-groupe="code" data-cible="code-11">Makefile</button><button class="onglet" data-groupe="code" data-cible="code-12">iscobol.properties</button></div><div class="panneau actif" id="code-0" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
 <span class="com">      * PROGRAMME  : CSDPREP                                           *</span>
 <span class="com">      * OBJET      : Traitement batch de nuit des commandes magasins   *</span>
 <span class="com">      *              d&#x27;une plateforme logistique de produits frais.    *</span>
@@ -1299,7 +1302,405 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
               WRITE S-CODERET
               CLOSE F-CODERET
            END-IF
-           .</code></pre></div><div class="panneau" id="code-3" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+           .</code></pre></div><div class="panneau" id="code-3" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+<span class="com">      * PROGRAMME  : CSDCHARG                                          *</span>
+<span class="com">      * OBJET      : Charge le fichier articles mis a jour par le      *</span>
+<span class="com">      *              batch (format fixe, sequentiel) dans un fichier   *</span>
+<span class="com">      *              INDEXE, cle = code article. C&#x27;est ce fichier que  *</span>
+<span class="com">      *              l&#x27;ecran CSDSTOCK lit en journee, par cle, sans    *</span>
+<span class="com">      *              charger toute la table en memoire.                *</span>
+<span class="com">      *              En production, le batch ecrirait directement dans *</span>
+<span class="com">      *              le fichier indexe (c-tree sous isCOBOL) et cette  *</span>
+<span class="com">      *              etape n&#x27;existerait pas.                           *</span>
+<span class="com">      * AUTEUR     : Maulde Regnier                                    *</span>
+<span class="com">      * COMPILATION: iscc -sp=copy src/CSDCHARG.cbl (isCOBOL)          *</span>
+<span class="com">      *              cobc -x -std=cobol85 -I copy src/CSDCHARG.cbl     *</span>
+<span class="com">      * FICHIERS   : ARTMAJ (entree, sequentiel)                       *</span>
+<span class="com">      *              ARTIDX (sortie, indexe, cle ART-CODE)             *</span>
+<span class="com">      * CODE RETOUR: 0 = OK, 4 = doublons ignores, 16 = erreur fichier *</span>
+<span class="com">      *================================================================*</span>
+       <span class="div">IDENTIFICATION DIVISION</span>.
+       PROGRAM-ID. CSDCHARG.
+
+       <span class="div">ENVIRONMENT DIVISION</span>.
+       <span class="div">INPUT-OUTPUT SECTION</span>.
+       FILE-CONTROL.
+           SELECT F-ENTREE   ASSIGN TO &quot;ARTMAJ&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-ENTREE.
+<span class="com">      *    Fichier indexe : ACCESS DYNAMIC permet a la fois la lecture</span>
+<span class="com">      *    par cle (READ ... KEY IS) et la lecture suivante (READ NEXT).</span>
+           SELECT F-ARTIDX   ASSIGN TO &quot;ARTIDX&quot;
+                  ORGANIZATION IS INDEXED
+                  ACCESS MODE IS DYNAMIC
+                  RECORD KEY IS ART-CODE
+                  FILE STATUS IS FS-ARTIDX.
+           SELECT F-CODERET  ASSIGN TO &quot;CODERET&quot;
+                  ORGANIZATION IS LINE SEQUENTIAL
+                  FILE STATUS IS FS-CODERET.
+
+       <span class="div">DATA DIVISION</span>.
+       <span class="div">FILE SECTION</span>.
+       FD  F-ENTREE.
+       01  E-LIGNE                 PIC X(60).
+
+<span class="com">      *    meme descriptif que partout ailleurs : le copybook ARTICLE</span>
+       FD  F-ARTIDX.
+       01  S-ARTICLE.
+           COPY ARTICLE.
+
+       FD  F-CODERET.
+       01  S-CODERET               PIC 9(02).
+
+       <span class="div">WORKING-STORAGE SECTION</span>.
+       01  FS-ENTREE               PIC XX.
+       01  FS-ARTIDX               PIC XX.
+       01  FS-CODERET              PIC XX.
+       01  WS-CODE-RETOUR          PIC 9(02) VALUE ZERO.
+       01  WS-FIN                  PIC X VALUE &quot;N&quot;.
+           88  FIN-FICHIER               VALUE &quot;O&quot;.
+       01  WS-NB-LUS               PIC 9(06) VALUE ZERO.
+       01  WS-NB-ECRITS            PIC 9(06) VALUE ZERO.
+       01  WS-NB-DOUBLONS          PIC 9(06) VALUE ZERO.
+
+       <span class="div">PROCEDURE DIVISION</span>.
+       <span class="par">0000-PRINCIPAL.</span>
+           OPEN INPUT F-ENTREE
+           IF FS-ENTREE NOT = &quot;00&quot;
+              DISPLAY &quot;CSDCHARG - ERREUR ouverture ARTMAJ &quot; FS-ENTREE
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9990-ECRIRE-CODE-RETOUR
+              STOP RUN
+           END-IF
+<span class="com">      *    OPEN OUTPUT recree le fichier indexe vide a chaque passage</span>
+           OPEN OUTPUT F-ARTIDX
+           IF FS-ARTIDX NOT = &quot;00&quot;
+              DISPLAY &quot;CSDCHARG - ERREUR ouverture ARTIDX &quot; FS-ARTIDX
+              MOVE 16 TO WS-CODE-RETOUR
+              PERFORM 9990-ECRIRE-CODE-RETOUR
+              STOP RUN
+           END-IF
+           PERFORM UNTIL FIN-FICHIER
+              READ F-ENTREE
+                 AT END SET FIN-FICHIER TO TRUE
+                 NOT AT END PERFORM 1000-ECRIRE-ARTICLE
+              END-READ
+           END-PERFORM
+           CLOSE F-ENTREE F-ARTIDX
+           DISPLAY &quot;CSDCHARG - articles lus : &quot; WS-NB-LUS
+                   &quot;, charges : &quot; WS-NB-ECRITS
+                   &quot;, doublons : &quot; WS-NB-DOUBLONS
+           IF WS-NB-DOUBLONS &gt; ZERO
+              MOVE 4 TO WS-CODE-RETOUR
+           END-IF
+           PERFORM 9990-ECRIRE-CODE-RETOUR
+           STOP RUN
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Ecriture par cle. INVALID KEY : la cle existe deja (doublon),  *</span>
+<span class="com">      * l&#x27;article est signale et ignore, le chargement continue.       *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">1000-ECRIRE-ARTICLE.</span>
+           ADD 1 TO WS-NB-LUS
+           MOVE E-LIGNE TO S-ARTICLE
+           WRITE S-ARTICLE
+              INVALID KEY
+                 ADD 1 TO WS-NB-DOUBLONS
+                 DISPLAY &quot;CSDCHARG - doublon ignore : &quot; ART-CODE
+              NOT INVALID KEY
+                 ADD 1 TO WS-NB-ECRITS
+           END-WRITE
+           .
+
+<span class="com">      *    code retour de l&#x27;etape, lu par le script de chaine</span>
+       <span class="par">9990-ECRIRE-CODE-RETOUR.</span>
+           OPEN OUTPUT F-CODERET
+           IF FS-CODERET = &quot;00&quot;
+              MOVE WS-CODE-RETOUR TO S-CODERET
+              WRITE S-CODERET
+              CLOSE F-CODERET
+           END-IF
+           .</code></pre></div><div class="panneau" id="code-4" data-groupe="code"><pre><code><span class="com">      *================================================================*</span>
+<span class="com">      * PROGRAMME  : CSDSTOCK                                          *</span>
+<span class="com">      * OBJET      : Ecran en mode texte de consultation du stock.     *</span>
+<span class="com">      *              L&#x27;operateur saisit un code article, l&#x27;ecran       *</span>
+<span class="com">      *              affiche la fiche : libelle, rayon, stock, seuil,  *</span>
+<span class="com">      *              prix, valeur du stock et etat (suffisant, sous    *</span>
+<span class="com">      *              le seuil, rupture) avec la quantite a commander.  *</span>
+<span class="com">      *              Il lit le fichier INDEXE ARTIDX par cle, sans     *</span>
+<span class="com">      *              charger les articles en memoire.                  *</span>
+<span class="com">      * AUTEUR     : Maulde Regnier                                    *</span>
+<span class="com">      * COMPILATION: iscc -sp=copy src/CSDSTOCK.cbl (isCOBOL)          *</span>
+<span class="com">      *              cobc -x -std=acu -I copy src/CSDSTOCK.cbl         *</span>
+<span class="com">      *              (la SCREEN SECTION n&#x27;est pas dans COBOL 85 : on   *</span>
+<span class="com">      *              compile dans le dialecte ACUCOBOL, celui dont     *</span>
+<span class="com">      *              isCOBOL est compatible)                           *</span>
+<span class="com">      * FICHIER    : ARTIDX (entree, indexe, cle ART-CODE), produit    *</span>
+<span class="com">      *              par CSDCHARG                                      *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * UTILISATION (zone &quot;Code article&quot;) :                            *</span>
+<span class="com">      *   un code + Entree  : affiche l&#x27;article                        *</span>
+<span class="com">      *   +         + Entree  : article suivant (ordre des codes)      *</span>
+<span class="com">      *   FIN       + Entree  : quitte l&#x27;ecran                         *</span>
+<span class="com">      *================================================================*</span>
+       <span class="div">IDENTIFICATION DIVISION</span>.
+       PROGRAM-ID. CSDSTOCK.
+
+       <span class="div">ENVIRONMENT DIVISION</span>.
+       <span class="div">CONFIGURATION SECTION</span>.
+       SPECIAL-NAMES.
+<span class="com">      *    montants au format francais : 43,20</span>
+           DECIMAL-POINT IS COMMA.
+
+       <span class="div">INPUT-OUTPUT SECTION</span>.
+       FILE-CONTROL.
+<span class="com">      *    ACCESS DYNAMIC : lecture par cle (READ ... KEY IS) et</span>
+<span class="com">      *    lecture de l&#x27;article suivant (START puis READ NEXT).</span>
+           SELECT F-ARTIDX   ASSIGN TO &quot;ARTIDX&quot;
+                  ORGANIZATION IS INDEXED
+                  ACCESS MODE IS DYNAMIC
+                  RECORD KEY IS ART-CODE
+                  FILE STATUS IS FS-ARTIDX.
+
+       <span class="div">DATA DIVISION</span>.
+       <span class="div">FILE SECTION</span>.
+<span class="com">      *    le meme copybook que le batch : un seul descriptif d&#x27;article</span>
+       FD  F-ARTIDX.
+       01  E-ARTICLE.
+           COPY ARTICLE.
+
+       <span class="div">WORKING-STORAGE SECTION</span>.
+       01  FS-ARTIDX               PIC XX.
+
+<span class="com">      *--- Saisie de l&#x27;operateur et etat du dialogue ------------------*</span>
+       01  WS-SAISIE               PIC X(06).
+       01  WS-FIN-DIALOGUE         PIC X VALUE &quot;N&quot;.
+           88  FIN-DIALOGUE              VALUE &quot;O&quot;.
+<span class="com">      *    dernier article affiche, point de depart du &quot;+&quot;</span>
+       01  WS-CODE-COURANT         PIC X(06) VALUE SPACES.
+
+<span class="com">      *--- Entete : date du jour ---------------------------------------*</span>
+       01  WS-DATE-JOUR.
+           05  WS-AAAA             PIC 9(04).
+           05  WS-MM               PIC 9(02).
+           05  WS-JJ               PIC 9(02).
+       01  WS-DATE-EDITEE.
+           05  WS-ED-JJ            PIC 9(02).
+           05  FILLER              PIC X VALUE &quot;/&quot;.
+           05  WS-ED-MM            PIC 9(02).
+           05  FILLER              PIC X VALUE &quot;/&quot;.
+           05  WS-ED-AAAA          PIC 9(04).
+       01  WS-TRAIT                PIC X(78) VALUE ALL &quot;-&quot;.
+
+<span class="com">      *--- Fiche affichee : zones preparees avant le DISPLAY ----------*</span>
+<span class="com">      *    On n&#x27;affiche pas directement l&#x27;enregistrement : les zones</span>
+<span class="com">      *    sont videes quand aucun article n&#x27;est trouve, et les nombres</span>
+<span class="com">      *    passent par des zones d&#x27;edition (blancs de tete, virgule).</span>
+       01  WS-FICHE.
+           05  WS-F-CODE           PIC X(06).
+           05  WS-F-LIBELLE        PIC X(30).
+           05  WS-F-RAYON          PIC X(03).
+           05  WS-F-RAYON-LIB      PIC X(20).
+           05  WS-F-STOCK          PIC Z(5)9.
+           05  WS-F-SEUIL          PIC Z(5)9.
+           05  WS-F-PRIX           PIC Z(3)9,99.
+           05  WS-F-VALEUR         PIC Z(8)9,99.
+           05  WS-F-ETAT           PIC X(36).
+           05  WS-F-A-COMMANDER    PIC Z(5)9.
+       01  WS-VALEUR               PIC 9(09)V99.
+       01  WS-A-COMMANDER          PIC 9(06).
+       01  WS-MESSAGE              PIC X(60) VALUE SPACES.
+
+<span class="com">      *================================================================*</span>
+<span class="com">      * L&#x27;ECRAN. Chaque element a une position (LINE / COLUMN).        *</span>
+<span class="com">      *   VALUE : texte fixe                                           *</span>
+<span class="com">      *   FROM  : zone affichee par DISPLAY, jamais saisie             *</span>
+<span class="com">      *   USING : zone affichee par DISPLAY ET saisie par ACCEPT       *</span>
+<span class="com">      * Les nombres sont deja edites dans WS-FICHE : l&#x27;ecran les       *</span>
+<span class="com">      * affiche en PIC X, ce qui permet aussi de les mettre a blanc.   *</span>
+<span class="com">      *================================================================*</span>
+       <span class="div">SCREEN SECTION</span>.
+       01  E-ECRAN.
+           05  BLANK SCREEN.
+<span class="com">      *    --- entete ---</span>
+           05  LINE 1  COLUMN 2  VALUE &quot;CSDSTOCK&quot;.
+           05  LINE 1  COLUMN 27 VALUE &quot;CONSULTATION DU STOCK&quot;
+                                 HIGHLIGHT.
+           05  LINE 1  COLUMN 70 PIC X(10) FROM WS-DATE-EDITEE.
+           05  LINE 2  COLUMN 2  PIC X(78) FROM WS-TRAIT.
+<span class="com">      *    --- zone de saisie : le seul champ que l&#x27;operateur remplit ---</span>
+           05  LINE 4  COLUMN 2  VALUE &quot;Code article :&quot;.
+           05  E-SAISIE
+               LINE 4  COLUMN 17 PIC X(06) USING WS-SAISIE
+                                 UNDERLINE.
+           05  LINE 4  COLUMN 26
+                       VALUE &quot;(code, + = suivant, FIN = quitter)&quot;.
+<span class="com">      *    --- fiche article ---</span>
+           05  LINE 6  COLUMN 2  VALUE &quot;Article      :&quot;.
+           05  LINE 6  COLUMN 17 PIC X(06) FROM WS-F-CODE.
+           05  LINE 6  COLUMN 24 PIC X(30) FROM WS-F-LIBELLE.
+           05  LINE 7  COLUMN 2  VALUE &quot;Rayon        :&quot;.
+           05  LINE 7  COLUMN 17 PIC X(03) FROM WS-F-RAYON.
+           05  LINE 7  COLUMN 24 PIC X(20) FROM WS-F-RAYON-LIB.
+           05  LINE 9  COLUMN 2  VALUE &quot;Stock        :&quot;.
+           05  LINE 9  COLUMN 23 PIC X(06) FROM WS-F-STOCK.
+           05  LINE 9  COLUMN 30 VALUE &quot;colis&quot;.
+           05  LINE 10 COLUMN 2  VALUE &quot;Seuil        :&quot;.
+           05  LINE 10 COLUMN 23 PIC X(06) FROM WS-F-SEUIL.
+           05  LINE 10 COLUMN 30 VALUE &quot;colis&quot;.
+           05  LINE 11 COLUMN 2  VALUE &quot;Prix HT      :&quot;.
+           05  LINE 11 COLUMN 22 PIC X(07) FROM WS-F-PRIX.
+           05  LINE 11 COLUMN 30 VALUE &quot;EUR le colis&quot;.
+           05  LINE 12 COLUMN 2  VALUE &quot;Valeur stock :&quot;.
+           05  LINE 12 COLUMN 17 PIC X(12) FROM WS-F-VALEUR.
+           05  LINE 12 COLUMN 30 VALUE &quot;EUR&quot;.
+           05  LINE 14 COLUMN 2  VALUE &quot;Etat         :&quot;.
+           05  LINE 14 COLUMN 17 PIC X(36) FROM WS-F-ETAT
+                                 HIGHLIGHT.
+           05  LINE 15 COLUMN 2  VALUE &quot;A commander  :&quot;.
+           05  LINE 15 COLUMN 23 PIC X(06) FROM WS-F-A-COMMANDER.
+           05  LINE 15 COLUMN 30 VALUE &quot;colis (2 x seuil - stock)&quot;.
+<span class="com">      *    --- pied d&#x27;ecran : message et rappel des commandes ---</span>
+           05  LINE 20 COLUMN 2  PIC X(78) FROM WS-TRAIT.
+           05  LINE 21 COLUMN 2  PIC X(60) FROM WS-MESSAGE
+                                 REVERSE-VIDEO.
+           05  LINE 23 COLUMN 2
+               VALUE &quot;Entree = valider   + = suivant   FIN = quitter&quot;.
+
+       <span class="div">PROCEDURE DIVISION</span>.
+       <span class="par">0000-PRINCIPAL.</span>
+           PERFORM 1000-INITIALISER
+           PERFORM 2000-DIALOGUE UNTIL FIN-DIALOGUE
+           CLOSE F-ARTIDX
+           STOP RUN
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Ouverture en lecture seule : un ecran de consultation ne       *</span>
+<span class="com">      * verrouille rien. Un ecran de modification ouvrirait en I-O et  *</span>
+<span class="com">      * lirait avec verrou avant le REWRITE.                           *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">1000-INITIALISER.</span>
+           OPEN INPUT F-ARTIDX
+           IF FS-ARTIDX NOT = &quot;00&quot;
+              DISPLAY &quot;CSDSTOCK - ERREUR ouverture ARTIDX &quot; FS-ARTIDX
+              DISPLAY &quot;Lancer d&#x27;abord la chaine batch : ./run.sh&quot;
+              STOP RUN
+           END-IF
+           ACCEPT WS-DATE-JOUR FROM DATE YYYYMMDD
+           MOVE WS-JJ   TO WS-ED-JJ
+           MOVE WS-MM   TO WS-ED-MM
+           MOVE WS-AAAA TO WS-ED-AAAA
+           PERFORM 4900-VIDER-FICHE
+           MOVE &quot;Saisir un code article (ex. 200110) ou +&quot;
+             TO WS-MESSAGE
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Un tour de dialogue : afficher l&#x27;ecran, attendre la saisie,    *</span>
+<span class="com">      * traiter la commande. DISPLAY affiche tout l&#x27;ecran ; ACCEPT     *</span>
+<span class="com">      * E-SAISIE n&#x27;attend que le champ de saisie.                      *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">2000-DIALOGUE.</span>
+           MOVE SPACES TO WS-SAISIE
+           DISPLAY E-ECRAN
+           ACCEPT E-SAISIE
+<span class="com">      *    on accepte &quot;fin&quot; comme &quot;FIN&quot;</span>
+           INSPECT WS-SAISIE CONVERTING &quot;abcdefghijklmnopqrstuvwxyz&quot;
+                                     TO &quot;ABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;
+           MOVE SPACES TO WS-MESSAGE
+           EVALUATE TRUE
+              WHEN WS-SAISIE = &quot;FIN&quot;
+                 SET FIN-DIALOGUE TO TRUE
+              WHEN WS-SAISIE = &quot;+&quot;
+                 PERFORM 3200-ARTICLE-SUIVANT
+              WHEN WS-SAISIE = SPACES
+                 MOVE &quot;Saisir un code article, + ou FIN&quot; TO WS-MESSAGE
+              WHEN OTHER
+                 PERFORM 3100-LIRE-PAR-CLE
+           END-EVALUATE
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Lecture directe par la cle : on place le code dans la zone     *</span>
+<span class="com">      * cle du fichier, puis READ ... KEY IS. INVALID KEY = absent.    *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">3100-LIRE-PAR-CLE.</span>
+           MOVE WS-SAISIE TO ART-CODE
+           READ F-ARTIDX
+              KEY IS ART-CODE
+              INVALID KEY
+                 PERFORM 4900-VIDER-FICHE
+                 STRING &quot;Article &quot; WS-SAISIE &quot; inconnu&quot;
+                        DELIMITED SIZE INTO WS-MESSAGE
+                 END-STRING
+              NOT INVALID KEY
+                 PERFORM 4000-PREPARER-FICHE
+           END-READ
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Article suivant : START positionne le fichier sur la premiere  *</span>
+<span class="com">      * cle plus grande que l&#x27;article affiche, READ NEXT le lit.       *</span>
+<span class="com">      * Au debut, WS-CODE-COURANT est a blanc : on part du premier.    *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">3200-ARTICLE-SUIVANT.</span>
+           MOVE WS-CODE-COURANT TO ART-CODE
+           START F-ARTIDX KEY IS GREATER THAN ART-CODE
+              INVALID KEY
+                 MOVE &quot;Dernier article atteint&quot; TO WS-MESSAGE
+              NOT INVALID KEY
+                 READ F-ARTIDX NEXT RECORD
+                    AT END
+                       MOVE &quot;Dernier article atteint&quot; TO WS-MESSAGE
+                    NOT AT END
+                       PERFORM 4000-PREPARER-FICHE
+                 END-READ
+           END-START
+           .
+
+<span class="com">      *----------------------------------------------------------------*</span>
+<span class="com">      * Prepare les zones affichees a partir de l&#x27;enregistrement lu.   *</span>
+<span class="com">      * Memes regles que le batch : sous le seuil, on propose de       *</span>
+<span class="com">      * commander 2 x seuil - stock.                                   *</span>
+<span class="com">      *----------------------------------------------------------------*</span>
+       <span class="par">4000-PREPARER-FICHE.</span>
+           MOVE ART-CODE    TO WS-F-CODE WS-CODE-COURANT
+           MOVE ART-LIBELLE TO WS-F-LIBELLE
+           MOVE ART-RAYON   TO WS-F-RAYON
+           EVALUATE ART-RAYON
+              WHEN &quot;FRU&quot; MOVE &quot;Fruits et legumes&quot; TO WS-F-RAYON-LIB
+              WHEN &quot;LAI&quot; MOVE &quot;Cremerie&quot;          TO WS-F-RAYON-LIB
+              WHEN &quot;BOU&quot; MOVE &quot;Boucherie&quot;         TO WS-F-RAYON-LIB
+              WHEN &quot;CHA&quot; MOVE &quot;Charcuterie&quot;       TO WS-F-RAYON-LIB
+              WHEN &quot;TRA&quot; MOVE &quot;Traiteur&quot;          TO WS-F-RAYON-LIB
+              WHEN OTHER MOVE &quot;Rayon inconnu&quot;     TO WS-F-RAYON-LIB
+           END-EVALUATE
+           MOVE ART-STOCK   TO WS-F-STOCK
+           MOVE ART-SEUIL   TO WS-F-SEUIL
+           MOVE ART-PRIX    TO WS-F-PRIX
+           MULTIPLY ART-STOCK BY ART-PRIX GIVING WS-VALEUR
+           MOVE WS-VALEUR   TO WS-F-VALEUR
+           MOVE ZERO        TO WS-A-COMMANDER
+           EVALUATE TRUE
+              WHEN ART-STOCK = ZERO
+                 MOVE &quot;RUPTURE - a reapprovisionner&quot; TO WS-F-ETAT
+                 COMPUTE WS-A-COMMANDER = 2 * ART-SEUIL
+              WHEN ART-STOCK &lt; ART-SEUIL
+                 MOVE &quot;SOUS LE SEUIL - a reapprovisionner&quot;
+                   TO WS-F-ETAT
+                 COMPUTE WS-A-COMMANDER = 2 * ART-SEUIL - ART-STOCK
+              WHEN OTHER
+                 MOVE &quot;Stock suffisant&quot; TO WS-F-ETAT
+           END-EVALUATE
+           MOVE WS-A-COMMANDER TO WS-F-A-COMMANDER
+           .
+
+<span class="com">      *    fiche a blanc (aucun article trouve, ou premier affichage)</span>
+       <span class="par">4900-VIDER-FICHE.</span>
+           MOVE SPACES TO WS-FICHE
+           .</code></pre></div><div class="panneau" id="code-5" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * ARTICLE.cpy - Fiche article (stock plateforme produits frais)  *</span>
 <span class="com">      * Longueur : 60 caracteres, format fixe                          *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
@@ -1314,7 +1715,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
 <span class="com">      *        seuil de reapprovisionnement en colis</span>
            05  ART-PRIX            PIC 9(04)V99.
 <span class="com">      *        prix de cession HT d&#x27;un colis</span>
-           05  FILLER              PIC X(03).</code></pre></div><div class="panneau" id="code-4" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+           05  FILLER              PIC X(03).</code></pre></div><div class="panneau" id="code-6" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * COMMANDE.cpy - Ligne de commande magasin                       *</span>
 <span class="com">      * Longueur : 40 caracteres, format fixe                          *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
@@ -1325,7 +1726,7 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            05  CMD-ARTICLE         PIC X(06).
            05  CMD-QTE             PIC X(05).
 <span class="com">      *        quantite en colis (controlee numerique a la lecture)</span>
-           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-5" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-7" data-groupe="code"><pre><code><span class="com">      *----------------------------------------------------------------*</span>
 <span class="com">      * PREPA.cpy - Ligne de preparation envoyee a l&#x27;entrepot          *</span>
 <span class="com">      * (interface vers le WMS / trieur). Longueur : 50 caracteres     *</span>
 <span class="com">      *----------------------------------------------------------------*</span>
@@ -1338,13 +1739,15 @@ code.inline { background:#e9e7e0; padding:1px 6px; border-radius:4px; font-size:
            05  PRP-STATUT          PIC X(01).
 <span class="com">      *        C = complet   P = partiel   R = rupture (rien servi)</span>
            05  PRP-MONTANT         PIC 9(07)V99.
-           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-6" data-groupe="code"><pre><code>#!/usr/bin/env bash
+           05  FILLER              PIC X(08).</code></pre></div><div class="panneau" id="code-8" data-groupe="code"><pre><code>#!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # run.sh - Chaine batch de nuit (equivalent d&#x27;un JCL a trois etapes)
 #   ETAPE 1 : CSDPREP   controle des commandes, reservation du stock,
 #                       lignes de preparation, compte rendu
 #   ETAPE 2 : CSDBONS   bons de preparation pour les operateurs
 #   ETAPE 3 : CSDEXPRT  export CSV du stock mis a jour
+#   ETAPE 4 : CSDCHARG  chargement du stock dans le fichier indexe lu
+#                       par l&#x27;ecran de consultation (./ecran.sh)
 #
 # Usage : ./run.sh [AAAAMMJJ]
 #   isCOBOL si iscrun est installe (licence Veryant), sinon GnuCOBOL.
@@ -1370,6 +1773,7 @@ export REJETS=out/REJETS.DAT
 export RAPPORT=out/RAPPORT.TXT
 export BONS=out/BONS.TXT
 export STOCKCSV=out/STOCK.csv
+export ARTIDX=out/ARTICLES.IDX
 
 echo &quot;=== ETAPE 1 : CSDPREP (livraisons du $CSD_DATE_TRAITEMENT, $COBOL) ===&quot;
 lancer CSDPREP
@@ -1387,8 +1791,33 @@ lancer CSDBONS || { echo &quot;Chaine arretee : CSDBONS en erreur&quot; &gt;&amp
 echo &quot;=== ETAPE 3 : CSDEXPRT ===&quot;
 lancer CSDEXPRT || { echo &quot;Chaine arretee : CSDEXPRT en erreur&quot; &gt;&amp;2; exit 16; }
 
+echo &quot;=== ETAPE 4 : CSDCHARG ===&quot;
+lancer CSDCHARG || { echo &quot;Chaine arretee : CSDCHARG en erreur&quot; &gt;&amp;2; exit 16; }
+
 echo &quot;=== Chaine terminee. Resultats dans out/ ===&quot;
-exit &quot;$rc&quot;</code></pre></div><div class="panneau" id="code-7" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+exit &quot;$rc&quot;</code></pre></div><div class="panneau" id="code-9" data-groupe="code"><pre><code>#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# ecran.sh - Ecran de consultation du stock (programme CSDSTOCK)
+#   Lit le fichier indexe out/ARTICLES.IDX, produit par l&#x27;etape 4 de la
+#   chaine (CSDCHARG). Lancer ./run.sh avant, s&#x27;il n&#x27;existe pas encore.
+#   isCOBOL si iscrun est installe, sinon GnuCOBOL (COBOL=... pour forcer).
+# ---------------------------------------------------------------------------
+set -u
+cd &quot;$(dirname &quot;$0&quot;)&quot;
+. scripts/cobol.sh
+
+export ARTIDX=out/ARTICLES.IDX
+if [ ! -e &quot;$ARTIDX&quot; ]; then
+  echo &quot;Fichier indexe absent : lancement de la chaine batch d&#x27;abord.&quot;
+  ./run.sh &gt; /dev/null
+fi
+
+case &quot;$COBOL&quot; in
+  # -t : mode texte (CHARVA) au lieu de la fenetre graphique par defaut
+  iscobol) CLASSPATH=&quot;bin/iscobol${CLASSPATH:+:$CLASSPATH}&quot; \
+           iscrun -t -c iscobol.properties CSDSTOCK ;;
+  gnucobol) ./bin/gnucobol/csdstock ;;
+esac</code></pre></div><div class="panneau" id="code-10" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
 # cobol.sh - choix du compilateur, partage par run.sh et tests/test.sh
 #   isCOBOL (Veryant) si iscrun est installe (licence payante) : programmes
 #   compiles en classes Java, executes par iscrun avec iscobol.properties.
@@ -1435,14 +1864,15 @@ lancer() {
   fi
   rm -rf &quot;$_dir&quot;
   return &quot;$_rc&quot;
-}</code></pre></div><div class="panneau" id="code-8" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+}</code></pre></div><div class="panneau" id="code-11" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
 # isCOBOL (Veryant) : chaque programme est compile en classe Java.
 # Options a verifier avec &quot;iscc -help&quot; selon la version installee :
 #   -sp=  chemin des copybooks     -od=  dossier des classes generees
 # ---------------------------------------------------------------------------
 ISCC        ?= iscc
 ISCC_FLAGS  ?= -sp=copy -od=bin/iscobol
-PROGRAMMES   = src/CSDPREP.cbl src/CSDBONS.cbl src/CSDEXPRT.cbl
+PROGRAMMES   = src/CSDPREP.cbl src/CSDBONS.cbl src/CSDEXPRT.cbl \
+               src/CSDCHARG.cbl src/CSDSTOCK.cbl
 
 .PHONY: build build-gnucobol run test clean
 
@@ -1464,14 +1894,22 @@ test:
 COBC   ?= cobc
 FLAGS  ?= -x -std=cobol85 -Wall -I copy
 
-build-gnucobol: bin/gnucobol/csdprep bin/gnucobol/csdbons bin/gnucobol/csdexprt
+build-gnucobol: bin/gnucobol/csdprep bin/gnucobol/csdbons bin/gnucobol/csdexprt \
+                bin/gnucobol/csdcharg bin/gnucobol/csdstock
+
+# L&#x27;ecran CSDSTOCK utilise la SCREEN SECTION, qui n&#x27;est pas dans COBOL 85.
+# Il est compile dans le dialecte ACUCOBOL (-std=acu), dont isCOBOL est
+# compatible. Les autres programmes restent en COBOL 85 strict.
+bin/gnucobol/csdstock: src/CSDSTOCK.cbl copy/ARTICLE.cpy
+	@mkdir -p bin/gnucobol
+	$(COBC) -x -std=acu -Wall -I copy -o $@ src/CSDSTOCK.cbl
 
 bin/gnucobol/%: src/*.cbl copy/*.cpy
 	@mkdir -p bin/gnucobol
 	$(COBC) $(FLAGS) -o $@ src/$(shell echo $* | tr a-z A-Z).cbl
 
 clean:
-	rm -rf bin out</code></pre></div><div class="panneau" id="code-9" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
+	rm -rf bin out</code></pre></div><div class="panneau" id="code-12" data-groupe="code"><pre><code># ---------------------------------------------------------------------------
 # Configuration isCOBOL de la demo (passee a iscrun par l&#x27;option -c)
 # ---------------------------------------------------------------------------
 # Chaque ASSIGN TO (&quot;ARTICLES&quot;, &quot;PREPA&quot;...) est resolu par la variable
@@ -1480,7 +1918,13 @@ clean:
 iscobol.file.env_naming=true
 
 # La date de traitement est lue par ACCEPT ... FROM ENVIRONMENT
-# &quot;CSD_DATE_TRAITEMENT&quot;, dans la variable d&#x27;environnement exportee par run.sh.</code></pre></div>
+# &quot;CSD_DATE_TRAITEMENT&quot;, dans la variable d&#x27;environnement exportee par run.sh.
+
+# Fichiers indexes (ARTIDX, lu par l&#x27;ecran CSDSTOCK) : sans reglage, isCOBOL
+# utilise son propre gestionnaire. Pour les placer sous c-tree (c-treeRTG),
+# comme dans Arcane, decommenter la ligne suivante (bibliotheque client
+# c-tree et serveur requis, voir la documentation Veryant) :
+# iscobol.file.index=ctreej</code></pre></div>
 </section>
 
 <section>
@@ -1710,6 +2154,35 @@ C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" 
 </section>
 
 <section>
+  <h2>Un écran texte de consultation du stock</h2>
+  <p>En journée, l'opérateur consulte le stock dans un écran en mode texte, le programme <code class="inline">CSDSTOCK</code>, écrit avec la <code class="inline">SCREEN SECTION</code>. Il saisit un code article et l'écran affiche la fiche, lue par clé dans un fichier indexé : stock, seuil, prix, valeur, état et quantité à commander, avec les mêmes règles que le batch. <code class="inline">+</code> passe à l'article suivant, <code class="inline">FIN</code> quitte. Le fichier indexé est rechargé chaque nuit par l'étape 4 de la chaîne, <code class="inline">CSDCHARG</code>.</p>
+  <pre><code> CSDSTOCK                 CONSULTATION DU STOCK                      14/12/2026
+ ------------------------------------------------------------------------------
+
+ Code article : ______   (code, + = suivant, FIN = quitter)
+
+ Article      : 200110 Reblochon Savoie AOP x6
+ Rayon        : LAI    Cremerie
+
+ Stock        :           10 colis
+ Seuil        :           20 colis
+ Prix HT      :        43,20 EUR le colis
+ Valeur stock :       432,00 EUR
+
+ Etat         : SOUS LE SEUIL - a reapprovisionner
+ A commander  :           30 colis (2 x seuil - stock)
+
+
+
+
+ ------------------------------------------------------------------------------
+
+
+ Entree = valider   + = suivant   FIN = quitter</code></pre>
+  <p style="color:var(--doux);font-size:.9rem;margin-top:10px">Copie de l'écran réel, testé avec GnuCOBOL et piloté au clavier dans les tests de non-régression. Pas encore testé avec isCOBOL : sur un serveur AIX, il se lancerait en mode texte avec <code class="inline">iscrun -t</code>, et ses fichiers indexés passeraient sous c-tree avec <code class="inline">iscobol.file.index=ctreej</code>, sans changer le code.</p>
+</section>
+
+<section>
   <h2>Une interface web au-dessus du batch</h2>
   <p>La <a href="maquette.html">maquette web</a> montre à quoi pourrait ressembler un écran moderne de l'outil, sans toucher au traitement COBOL : tableau de bord du matin, commandes reçues par magasin avec leur statut, bons de préparation à cocher sur tablette par les opérateurs, stock avec les seuils de réapprovisionnement, et lignes rejetées à corriger. Elle est alimentée par les fichiers réellement produits par le batch.</p>
 </section>
@@ -1739,7 +2212,8 @@ C0000107MAG032026120650003000000        </code></pre></div><div class="panneau" 
 <section>
   <h2>Lancer la démo</h2>
 <pre><code>make build-gnucobol   # GnuCOBOL : cobc -x -std=cobol85
-./run.sh              # CSDPREP, puis CSDBONS, puis CSDEXPRT
+./run.sh              # CSDPREP, CSDBONS, CSDEXPRT, puis CSDCHARG
+./ecran.sh            # écran de consultation du stock
 make test             # tests de non-régression et contrôle COBOL 85</code></pre>
   <p style="color:var(--doux);font-size:.9rem">Avec une licence isCOBOL, <code class="inline">make build</code> compile les classes Java (<code class="inline">iscc</code>) et <code class="inline">./run.sh</code> lance la chaîne avec <code class="inline">iscrun</code>. Veryant propose une version d'essai avec licence temporaire.</p>
 </section>

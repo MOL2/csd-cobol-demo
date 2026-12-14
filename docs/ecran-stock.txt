@@ -1,0 +1,23 @@
+ CSDSTOCK                 CONSULTATION DU STOCK                      14/12/2026
+ ------------------------------------------------------------------------------
+
+ Code article : ______   (code, + = suivant, FIN = quitter)
+
+ Article      : 200110 Reblochon Savoie AOP x6
+ Rayon        : LAI    Cremerie
+
+ Stock        :           10 colis
+ Seuil        :           20 colis
+ Prix HT      :        43,20 EUR le colis
+ Valeur stock :       432,00 EUR
+
+ Etat         : SOUS LE SEUIL - a reapprovisionner
+ A commander  :           30 colis (2 x seuil - stock)
+
+
+
+
+ ------------------------------------------------------------------------------
+
+
+ Entree = valider   + = suivant   FIN = quitter
