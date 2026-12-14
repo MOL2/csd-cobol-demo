@@ -56,6 +56,8 @@ make build-gnucobol   # GnuCOBOL : cobc -x -std=cobol85, sans licence
 make test             # rejoue la chaîne et compare aux sorties de référence
 ```
 
+`make build-static` produit des exécutables autonomes (`bin/static/`) pour un serveur sans GnuCOBOL, comme un hébergement web mutualisé : c'est ainsi que la [maquette en ligne](https://bymol2.com/demos/cobol-maquette.html) lit les fichiers du batch en direct et que la page « Relancer le batch » exécute la vraie chaîne sur des commandes saisies.
+
 Avec une licence isCOBOL, `make build` compile les classes Java (`iscc`) et `./run.sh` lance alors la chaîne avec `iscrun`. Le script choisit isCOBOL s'il est installé, sinon GnuCOBOL (forcer avec `COBOL=iscobol` ou `COBOL=gnucobol`).
 
 Les résultats sont dans `out/` : `RAPPORT.TXT`, `BONS.TXT`, `PREPA.DAT`, `REJETS.DAT`, `ARTICLES-MAJ.DAT`, `STOCK.csv`, et le fichier indexé `ARTICLES.IDX` lu par l'écran. `./run.sh 20261207` traite une autre date de livraison (toutes les lignes datées du 06/12 sont alors rejetées en E04).
