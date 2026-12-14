@@ -37,12 +37,40 @@ n=$(grep -c " E04 " "$tmp/r"); t=$(grep -c . data/COMMANDES.DAT)
 
 echo "Test 5 : les sources sont du COBOL 85 standard"
 if command -v cobc > /dev/null; then
-  for p in CSDPREP CSDBONS CSDEXPRT; do
+  for p in CSDPREP CSDBONS CSDEXPRT CSDCHARG; do
     cobc -fsyntax-only -std=cobol85 -I copy "src/$p.cbl" > /dev/null 2>&1
     check $? "$p compile avec cobc -std=cobol85"
   done
+  # SCREEN SECTION : hors COBOL 85, dialecte ACUCOBOL (proche d'isCOBOL)
+  cobc -fsyntax-only -std=acu -I copy src/CSDSTOCK.cbl > /dev/null 2>&1
+  check $? "CSDSTOCK compile avec cobc -std=acu"
 else
   echo "  --   cobc absent, controle COBOL 85 non fait"
+fi
+
+echo "Test 6 : chargement du fichier indexe, article en double -> code 4"
+cat data/ARTICLES.DAT data/ARTICLES.DAT > "$tmp/articles_doubles.dat"
+ARTMAJ=$tmp/articles_doubles.dat ARTIDX=$tmp/idx lancer CSDCHARG > /dev/null; rc=$?
+[ "$rc" = "4" ]; check $? "code retour 4 (doublons ignores)"
+
+echo "Test 7 : ecran de consultation pilote au clavier (tmux)"
+if [ "$COBOL" = "gnucobol" ] && command -v tmux > /dev/null; then
+  ecran() { tmux capture-pane -p -t csdtest; }
+  tmux new-session -d -s csdtest -x 80 -y 24 \
+    "ARTIDX=out/ARTICLES.IDX TERM=xterm ./bin/gnucobol/csdstock; echo ECRAN-FERME; sleep 5"
+  sleep 1
+  tmux send-keys -t csdtest "200110" Enter; sleep 1
+  ecran | grep -q "Reblochon Savoie AOP x6"; check $? "lecture par cle : 200110 affiche"
+  ecran | grep -q "SOUS LE SEUIL"; check $? "etat sous le seuil (stock 10, seuil 20)"
+  tmux send-keys -t csdtest "+" Enter; sleep 1
+  ecran | grep -q "200220 Tomme"; check $? "+ : article suivant 200220"
+  tmux send-keys -t csdtest "999999" Enter; sleep 1
+  ecran | grep -q "Article 999999 inconnu"; check $? "code inconnu signale"
+  tmux send-keys -t csdtest "FIN" Enter; sleep 1
+  ecran | grep -q "ECRAN-FERME"; check $? "FIN quitte l'ecran"
+  tmux kill-session -t csdtest 2> /dev/null
+else
+  echo "  --   tmux absent (ou isCOBOL), test de l'ecran non fait"
 fi
 
 rm -rf "$tmp"
